@@ -689,7 +689,14 @@ function DeliveryBlock({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 py-4">
-        <b className="text-[0.98rem] tracking-[-0.01em]">{item.name}</b>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <b className="text-[0.98rem] tracking-[-0.01em]">{item.name}</b>
+          {item.tier_name ? (
+            <span className="inline-flex items-center rounded-md bg-[#eef4f1] px-2 py-0.5 text-[0.74rem] font-semibold text-teal">
+              {item.tier_name}
+            </span>
+          ) : null}
+        </div>
         <span className="whitespace-nowrap font-[family-name:var(--font-mono)] text-[0.86rem] font-bold">
           {commission ? `¥${item.price}/k` : `¥${item.price}`}
         </span>

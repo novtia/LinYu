@@ -5,9 +5,9 @@ from datetime import datetime
 from typing import List, Optional
 from urllib.parse import urljoin
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from sqlalchemy import or_
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..database import get_db
 from ..deps import get_admin_user, get_current_user, get_optional_user
@@ -20,6 +20,7 @@ from ..schemas import (
     DeliveryOut,
     MessageOut,
     OrderBatchDeleteIn,
+    OrderDeliveryPayloadIn,
     OrderItemOut,
     OrderLookupIn,
     OrderOut,
@@ -42,8 +43,16 @@ from ..services.chat_push import emit_recalls
 from ..services.order_expiry import delete_orders, order_took_money, purge_expired_unpaid_orders
 from ..services.commission_chat import ensure_thread_for_order, notify_deposit_paid, recall_unused_delivery_notices
 from ..services.delivery import random_id
-from ..services.files import is_image_name, save_upload
-from ..services.fulfillment import add_commission_file, fulfill_order, remove_commission_file_rows, replenish_order
+from ..services.files import delete_stored, is_image_name, save_upload
+from ..services.fulfillment import (
+    add_commission_file,
+    add_order_delivery_file,
+    fulfill_order,
+    remove_commission_file_rows,
+    remove_order_delivery_file,
+    replenish_order,
+    update_order_delivery_payload,
+)
 from ..services.mail import is_valid_email
 from ..services.ratelimit import rate_limit
 
@@ -106,6 +115,8 @@ def _delivery_out(d, *, include_url: bool = True) -> DeliveryOut:
         id=d.id,
         order_id=d.order_id,
         product_id=d.product_id,
+        tier_id=getattr(d, "tier_id", None),
+        tier_name=getattr(d, "tier_name", None),
         product_name=d.product_name,
         payload=d.payload,
         file_name=files[0].file_name if files else d.file_name,
@@ -113,6 +124,16 @@ def _delivery_out(d, *, include_url: bool = True) -> DeliveryOut:
         files=files,
         created_at=d.created_at,
     )
+
+
+def _match_delivery(order: Order, item: OrderItem):
+    tier_id = getattr(item, "tier_id", None)
+    for d in order.deliveries:
+        if d.product_id == item.product_id and getattr(d, "tier_id", None) == tier_id:
+            return d
+    if tier_id is None:
+        return next((d for d in order.deliveries if d.product_id == item.product_id), None)
+    return None
 
 
 def _order_out(order: Order, include_payload: bool = False, *, unlock_download: bool = False) -> OrderOut:
@@ -131,13 +152,9 @@ def _order_out(order: Order, include_payload: bool = False, *, unlock_download: 
             attach_delivery = order.status in ("paid", "completed")
             include_url = attach_delivery
 
-    delivery_by_product = {}
-    if attach_delivery:
-        for d in order.deliveries:
-            delivery_by_product[d.product_id] = d
     items = []
     for it in order.items:
-        d = delivery_by_product.get(it.product_id)
+        d = _match_delivery(order, it) if attach_delivery else None
         payload = None
         file_name = None
         download_url = None
@@ -151,6 +168,8 @@ def _order_out(order: Order, include_payload: bool = False, *, unlock_download: 
         items.append(
             OrderItemOut(
                 product_id=it.product_id,
+                tier_id=getattr(it, "tier_id", None),
+                tier_name=getattr(it, "tier_name", None),
                 name=it.name,
                 price=it.price,
                 payload=payload,
@@ -330,13 +349,16 @@ def _complete_without_payment(
         trade_no=f"{method.upper()}-{order_id}",
     )
     db.add(order)
-    for p in lines:
+    for item in lines:
+        p = item["product"]
         db.add(
             OrderItem(
                 order_id=order_id,
                 product_id=p.id,
+                tier_id=item["tier_id"],
+                tier_name=item["tier_name"],
                 name=p.name,
-                price=p.price,
+                price=item["price"],
             )
         )
     db.commit()
@@ -368,20 +390,46 @@ def checkout(
     debug_mode = bool(settings["sys"].debugMode) and bool(user and user.role == "admin")
     payment_method_id = (body.payment_method_id or "").strip()
 
-    # 以服务端商品为准计价
+    # 以服务端商品与套餐为准计价
     lines = []
     for raw in body.items:
-        product = db.query(Product).filter(Product.id == raw.id).first()
+        product = (
+            db.query(Product)
+            .options(joinedload(Product.tiers))
+            .filter(Product.id == raw.id)
+            .first()
+        )
         if not product or product.status != "on":
             raise HTTPException(status_code=400, detail=f"商品不可用：{raw.name or raw.id}")
-        lines.append(product)
+        enabled_tiers = [t for t in (product.tiers or []) if t.enabled]
+        if enabled_tiers:
+            if raw.tier_id is None:
+                raise HTTPException(status_code=400, detail=f"请选择「{product.name}」的套餐")
+            tier = next((t for t in enabled_tiers if t.id == raw.tier_id), None)
+            if not tier:
+                raise HTTPException(status_code=400, detail=f"所选套餐不可用：{product.name}")
+            lines.append({
+                "product": product,
+                "tier_id": tier.id,
+                "tier_name": tier.name,
+                "price": float(tier.price),
+            })
+        else:
+            if raw.tier_id is not None:
+                raise HTTPException(status_code=400, detail=f"商品「{product.name}」未配置该套餐")
+            lines.append({
+                "product": product,
+                "tier_id": None,
+                "tier_name": None,
+                "price": float(product.price),
+            })
 
     if not lines:
         raise HTTPException(status_code=400, detail="请选择商品")
-    if any((p.price or 0) < 0 for p in lines):
+    if any((it["price"] or 0) < 0 for it in lines):
         raise HTTPException(status_code=400, detail="商品价格异常")
 
-    commission_lines = [p for p in lines if is_commission_mode(getattr(p, "sale_mode", None))]
+    commission_lines = [it for it in lines if is_commission_mode(getattr(it["product"], "sale_mode", None))]
     if commission_lines and len(commission_lines) != len(lines):
         raise HTTPException(status_code=400, detail="约稿商品请单独下单，不能与普通商品一起结算")
     sale_mode = SALE_COMMISSION if commission_lines else SALE_NORMAL
@@ -398,12 +446,12 @@ def checkout(
         if int(word_count) > MAX_WORDS:
             raise HTTPException(status_code=400, detail="字数超出范围")
         word_count = int(word_count)
-        total = commission_total(lines[0].price, word_count)
+        total = commission_total(lines[0]["price"], word_count)
         deposit_amount, balance_amount = split_price(total)
         if deposit_amount < 0.01 or balance_amount < 0.01:
             raise HTTPException(status_code=400, detail="按当前字数计算后金额过低，请增加字数")
     else:
-        total = round(sum(p.price for p in lines), 2)
+        total = round(sum(it["price"] for it in lines), 2)
 
     email = _resolve_checkout_email(db, user, body.email)
     # 时间戳 + 随机后缀：避免同毫秒并发下单撞主键，也降低订单号可预测性
@@ -424,8 +472,18 @@ def checkout(
             word_count=word_count,
         )
         db.add(order)
-        for p in lines:
-            db.add(OrderItem(order_id=order_id, product_id=p.id, name=p.name, price=p.price))
+        for item in lines:
+            p = item["product"]
+            db.add(
+                OrderItem(
+                    order_id=order_id,
+                    product_id=p.id,
+                    tier_id=item["tier_id"],
+                    tier_name=item["tier_name"],
+                    name=p.name,
+                    price=item["price"],
+                )
+            )
         db.add(
             _add_payment(
                 order_id=order_id,
@@ -472,23 +530,27 @@ def checkout(
         word_count=word_count,
     )
     db.add(order)
-    for p in lines:
+    for item in lines:
+        p = item["product"]
         db.add(
             OrderItem(
                 order_id=order_id,
                 product_id=p.id,
+                tier_id=item["tier_id"],
+                tier_name=item["tier_name"],
                 name=p.name,
-                price=p.price,
+                price=item["price"],
             )
         )
+    first_title = f"{lines[0]['product'].name}（{lines[0]['tier_name']}）" if lines[0]["tier_name"] else lines[0]["product"].name
     if sale_mode == SALE_COMMISSION:
         pay_kind = "deposit"
         pay_amount = deposit_amount
-        pay_name = f"{lines[0].name} 定金"
+        pay_name = f"{first_title} 定金"
     else:
         pay_kind = "full"
         pay_amount = total
-        pay_name = lines[0].name if len(lines) == 1 else f"{lines[0].name} 等{len(lines)}件"
+        pay_name = first_title if len(lines) == 1 else f"{first_title} 等{len(lines)}件"
     payment = _add_payment(
         order_id=order_id,
         kind=pay_kind,
@@ -569,6 +631,37 @@ def my_order_for_product(
     if not order:
         return None
     return _order_out(order, include_payload=True)
+
+
+@router.get("/mine/for-product/{product_id}/all", response_model=List[OrderOut])
+def my_orders_for_product(
+    product_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    purge_expired_unpaid_orders(db)
+    user_email = _normalize_email(user.email)
+    cond = [Order.user_id == user.id]
+    if user_email:
+        cond.append(Order.email == user_email)
+    orders = (
+        db.query(Order)
+        .join(OrderItem, OrderItem.order_id == Order.id)
+        .options(
+            selectinload(Order.items),
+            selectinload(Order.payments),
+            selectinload(Order.deliveries).selectinload(Delivery.files),
+        )
+        .filter(
+            or_(*cond),
+            OrderItem.product_id == product_id,
+            Order.status.in_(("paid", "completed")),
+        )
+        .order_by(Order.created_at.desc())
+        .distinct()
+        .all()
+    )
+    return [_order_out(o, include_payload=True) for o in orders]
 
 
 @router.post(
@@ -850,6 +943,79 @@ def replenish_order_delivery(
         replenish_order(db, order)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    order = _get_order_or_404(db, order_id)
+    return _order_out(order, include_payload=True, unlock_download=True)
+
+
+@router.put("/{order_id}/delivery/payload", response_model=OrderOut)
+def update_normal_delivery_payload(
+    order_id: str,
+    body: OrderDeliveryPayloadIn,
+    _: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    order = _get_order_or_404(db, order_id)
+    try:
+        update_order_delivery_payload(
+            db,
+            order,
+            payload=body.payload,
+            product_id=body.product_id,
+            tier_id=body.tier_id,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    order = _get_order_or_404(db, order_id)
+    return _order_out(order, include_payload=True, unlock_download=True)
+
+
+@router.post("/{order_id}/delivery/files", response_model=OrderOut)
+async def upload_normal_delivery_file(
+    order_id: str,
+    file: UploadFile = File(...),
+    product_id: Optional[int] = Form(default=None),
+    tier_id: Optional[int] = Form(default=None),
+    _: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    order = _get_order_or_404(db, order_id)
+    if is_commission_mode(order.sale_mode):
+        raise HTTPException(status_code=400, detail="约稿订单请使用稿件上传")
+    if order.status not in ("paid", "completed"):
+        raise HTTPException(status_code=400, detail="订单尚未付款，不能修改发货内容")
+    try:
+        stored, original = await save_upload(file, order.id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    try:
+        add_order_delivery_file(
+            db,
+            order,
+            stored,
+            original,
+            product_id=product_id,
+            tier_id=tier_id,
+        )
+    except ValueError as e:
+        delete_stored(stored)
+        raise HTTPException(status_code=400, detail=str(e))
+    order = _get_order_or_404(db, order_id)
+    return _order_out(order, include_payload=True, unlock_download=True)
+
+
+@router.delete("/{order_id}/delivery/files/{file_id}", response_model=OrderOut)
+def delete_normal_delivery_file(
+    order_id: str,
+    file_id: str,
+    _: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    order = _get_order_or_404(db, order_id)
+    try:
+        remove_order_delivery_file(db, order, file_id)
+    except ValueError as e:
+        code = 404 if str(e) == "文件不存在" else 400
+        raise HTTPException(status_code=code, detail=str(e))
     order = _get_order_or_404(db, order_id)
     return _order_out(order, include_payload=True, unlock_download=True)
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Check, Copy, Mail, ReceiptText, ShoppingBag } from 'lucide-react'
 import { ApiError, api } from '../lib/api'
 import { getGuestEmail, setGuestEmail } from '../lib/guestEmail'
@@ -16,7 +16,7 @@ import { resolveCheckoutResult } from '../lib/checkout'
 import { formatPerK, formatYuan, isCommissionProduct } from '../lib/commission'
 import { coverGlyph, formatMoney, itemFiles, splitMoney } from '../lib/orderDisplay'
 import { CommissionProductView } from './CommissionProductView'
-import type { CheckoutResult, Order, Product, ProductFileItem, PublicPaymentMethod } from '../types'
+import type { CheckoutResult, Order, Product, ProductFileItem, ProductTier, PublicPaymentMethod } from '../types'
 
 type OwnedDelivery = {
   orderId: string
@@ -41,11 +41,19 @@ function descExcerpt(md: string, max = 96) {
   return text.length > max ? `${text.slice(0, max).replace(/[、，。\s]+$/, '')}…` : text
 }
 
-function ownedFromOrder(order: Order, productId: number): OwnedDelivery | null {
-  if (order.status !== 'paid' && order.status !== 'completed') return null
-  const hit = order.items.find((it) => it.product_id === productId)
-  if (!hit) return null
-  return { orderId: order.id, files: itemFiles(hit), payload: hit.payload || null }
+function ownedFromOrders(orders: Order[], productId: number, tierId: number | null): OwnedDelivery | null {
+  for (const order of orders) {
+    if (order.status !== 'paid' && order.status !== 'completed') continue
+    const hit = order.items.find((it) => {
+      if (it.product_id !== productId) return false
+      if (tierId != null) return it.tier_id === tierId
+      return it.tier_id == null
+    })
+    if (hit) {
+      return { orderId: order.id, files: itemFiles(hit), payload: hit.payload || null }
+    }
+  }
+  return null
 }
 
 function payHintOf(p: PublicPaymentMethod) {
@@ -63,13 +71,15 @@ function relatedOf(all: Product[], current: Product, n = 3) {
 
 export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [product, setProduct] = useState<Product | null>(null)
   const [catalog, setCatalog] = useState<Product[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [payment, setPayment] = useState<PublicPaymentMethod | null>(null)
   const [paymentRequired, setPaymentRequired] = useState(false)
-  const [owned, setOwned] = useState<OwnedDelivery | null>(null)
+  const [ownedOrders, setOwnedOrders] = useState<Order[]>([])
+  const [selectedTierId, setSelectedTierId] = useState<number | null>(null)
   const [buying, setBuying] = useState(false)
   const [checkoutEmail, setCheckoutEmail] = useState(getGuestEmail)
   const [quantity, setQuantity] = useState(1)
@@ -84,7 +94,8 @@ export function ProductDetailPage() {
     setLoading(true)
     setPayment(null)
     setPaymentRequired(false)
-    setOwned(null)
+    setOwnedOrders([])
+    setSelectedTierId(null)
     setQuantity(1)
     setCatalog([])
     const productReq = api.get<Product>(`/api/products/${id}`)
@@ -92,6 +103,12 @@ export function ProductDetailPage() {
     productReq
       .then(async (p) => {
         setProduct(p)
+        const tiers = p.tiers || []
+        if (tiers.length > 0) {
+          const queryTier = Number(searchParams.get('tier'))
+          const matched = Number.isFinite(queryTier) ? tiers.find((t) => t.id === queryTier) : undefined
+          setSelectedTierId((matched || tiers[0]).id)
+        }
         if (!isCommissionProduct(p)) setCatalog(await catalogReq)
       })
       .catch((e) => setError(e instanceof ApiError ? e.message : '商品不存在'))
@@ -102,11 +119,10 @@ export function ProductDetailPage() {
     if (!user || !product || isCommissionProduct(product)) return
     let alive = true
     api
-      .get<Order | null>(`/api/orders/mine/for-product/${product.id}`)
-      .then((order) => {
-        if (!alive || !order) return
-        const next = ownedFromOrder(order, product.id)
-        if (next) setOwned(next)
+      .get<Order[]>(`/api/orders/mine/for-product/${product.id}/all`)
+      .then((orders) => {
+        if (!alive || !Array.isArray(orders)) return
+        setOwnedOrders(orders)
       })
       .catch(() => {
         /* ignore */
@@ -115,6 +131,29 @@ export function ProductDetailPage() {
       alive = false
     }
   }, [user, product])
+
+  const tiers = useMemo(() => product?.tiers || [], [product])
+  const selectedTier: ProductTier | null = useMemo(() => {
+    if (!tiers.length) return null
+    return tiers.find((t) => t.id === selectedTierId) || tiers[0]
+  }, [tiers, selectedTierId])
+
+  const ownedTierIds = useMemo(() => {
+    const ids = new Set<number>()
+    if (!product) return ids
+    for (const o of ownedOrders) {
+      if (o.status !== 'paid' && o.status !== 'completed') continue
+      for (const it of o.items) {
+        if (it.product_id === product.id && it.tier_id != null) ids.add(it.tier_id)
+      }
+    }
+    return ids
+  }, [ownedOrders, product])
+
+  const owned = useMemo(() => {
+    if (!product) return null
+    return ownedFromOrders(ownedOrders, product.id, selectedTier ? selectedTier.id : null)
+  }, [ownedOrders, product, selectedTier])
 
   const related = useMemo(() => (product ? relatedOf(catalog, product) : []), [catalog, product])
   const commissionProduct = useMemo(() => catalog.find(isCommissionProduct) || null, [catalog])
@@ -139,16 +178,29 @@ export function ProductDetailPage() {
   }
 
   const debugMode = !!publicSettings?.debugMode
-  const isFree = product.price === 0
+  const activePrice = selectedTier ? selectedTier.price : product.price
+  const isFree = activePrice === 0
   const qty = clampCartQty(quantity)
-  const money = splitMoney(product.price)
-  const lineTotal = Math.round(product.price * qty * 100) / 100
+  const money = splitMoney(activePrice)
+  const lineTotal = Math.round(activePrice * qty * 100) / 100
   const excerpt = descExcerpt(product.desc)
   const serial = `LX-${String(product.id).padStart(3, '0')}`
   const tone = coverClass(product)
   const payHint = payment ? payHintOf(payment) : ''
   const brand = publicSettings?.name || '领匣'
   const metaBits = ['数字下载', '支付即发', '随时取阅']
+
+  function selectTier(tier: ProductTier) {
+    setSelectedTierId(tier.id)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('tier', String(tier.id))
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   function ensurePayment(): boolean {
     if (debugMode || isFree) return true
@@ -161,8 +213,9 @@ export function ProductDetailPage() {
 
   function handleAddCart() {
     if (!product) return
-    addProduct(product, payment, { openDrawer: true, quantity: qty })
-    showToast(qty > 1 ? `已加入购物车：${product.name} ×${qty}` : `已加入购物车：${product.name}`)
+    addProduct(product, payment, { openDrawer: true, quantity: qty, tier: selectedTier })
+    const label = selectedTier ? `${product.name}（${selectedTier.name}）` : product.name
+    showToast(qty > 1 ? `已加入购物车：${label} ×${qty}` : `已加入购物车：${label}`)
   }
 
   async function downloadFile(url: string, name: string) {
@@ -199,7 +252,12 @@ export function ProductDetailPage() {
     setBuying(true)
     try {
       const res = await api.post<CheckoutResult>('/api/orders/checkout', {
-        items: Array.from({ length: qty }, () => ({ id: product.id, name: product.name, price: product.price })),
+        items: Array.from({ length: qty }, () => ({
+          id: product.id,
+          tier_id: selectedTier ? selectedTier.id : null,
+          name: product.name,
+          price: activePrice,
+        })),
         payment_method_id: payment?.id || '',
         ...(needEmailNow ? { email } : {}),
       })
@@ -208,8 +266,7 @@ export function ProductDetailPage() {
       const outcome = resolveCheckoutResult(res)
       if (outcome === 'paid' || outcome === 'deposit') {
         if (outcome === 'paid') {
-          const next = ownedFromOrder(res.order, product.id)
-          if (next) setOwned(next)
+          setOwnedOrders((prev) => [res.order, ...prev])
         }
         showPurchaseResult({
           status: 'success',
@@ -296,18 +353,61 @@ export function ProductDetailPage() {
                   ¥{money.head}
                   <small>{money.frac}</small>
                 </span>
-                {qty > 1 ? (
+                {qty > 1 && !owned ? (
                   <span className="pd-subtotal">
                     小计 <b>{formatMoney(lineTotal)}</b>
                   </span>
                 ) : null}
               </div>
 
+              {tiers.length > 0 ? (
+                <>
+                  <span className="pd-flabel">选择套餐</span>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {tiers.map((t) => {
+                      const active = selectedTier?.id === t.id
+                      const hasBought = ownedTierIds.has(t.id)
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => selectTier(t)}
+                          className={`flex items-start justify-between gap-2.5 rounded-[14px] border px-3.5 py-2.5 text-left transition ${
+                            active
+                              ? 'border-teal bg-[#f2f8f5] shadow-[0_0_0_1px_var(--teal)]'
+                              : 'border-[var(--line-strong)] bg-white hover:border-ink/40'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className={`truncate text-[0.86rem] font-bold ${active ? 'text-teal-deep' : 'text-ink'}`}>
+                                {t.name}
+                              </span>
+                              {hasBought ? (
+                                <span className="inline-flex shrink-0 items-center rounded bg-[#e3f2ec] px-1.5 py-0.5 text-[0.66rem] font-bold text-teal">
+                                  已购
+                                </span>
+                              ) : null}
+                            </div>
+                            {t.subtitle ? (
+                              <div className="mt-0.5 truncate text-[0.73rem] text-ink-mute">{t.subtitle}</div>
+                            ) : null}
+                          </div>
+                          <span className={`shrink-0 font-[family-name:var(--font-mono)] text-[0.84rem] font-bold ${active ? 'text-teal' : 'text-ink-soft'}`}>
+                            {t.price === 0 ? '免费' : `¥${t.price}`}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              ) : null}
+
               {owned ? (
                 <>
                   <div className="pd-owned">
                     <Check className="h-[15px] w-[15px] shrink-0" strokeWidth={2.2} />
-                    已拥有此作品
+                    {selectedTier ? `已拥有「${selectedTier.name}」` : '已拥有此作品'}
                     <Link to={`/orders/${owned.orderId}`}>{owned.orderId}</Link>
                   </div>
                   <span className="pd-flabel">发放内容</span>

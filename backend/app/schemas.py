@@ -130,6 +130,30 @@ class ProductFileItemOut(BaseModel):
         return items
 
 
+class ProductTierIn(BaseModel):
+    id: Optional[int] = None
+    name: str
+    subtitle: str = ""
+    price: float = Field(ge=0)
+    delivery_content: str = ""
+    sort_order: int = 0
+    enabled: bool = True
+
+
+class ProductTierOut(BaseModel):
+    id: int
+    name: str
+    subtitle: str = ""
+    price: float
+    sort_order: int = 0
+    enabled: bool = True
+    delivery_content: Optional[str] = None
+    files: List[ProductFileItemOut] = Field(default_factory=list)
+
+    class Config:
+        from_attributes = True
+
+
 class ProductOut(BaseModel):
     id: int
     name: str
@@ -143,6 +167,7 @@ class ProductOut(BaseModel):
     delivery_content: Optional[str] = None
     file_name: Optional[str] = None
     files: List[ProductFileItemOut] = Field(default_factory=list)
+    tiers: List[ProductTierOut] = Field(default_factory=list)
     sale_mode: str = "normal"
     deposit_amount: Optional[float] = None
     balance_amount: Optional[float] = None
@@ -156,9 +181,12 @@ class ProductOut(BaseModel):
         from .services.files import cover_public_url, is_image_name
 
         cat = getattr(p, "category", None)
+        all_files = list(getattr(p, "files", None) or [])
         files: List[ProductFileItemOut] = []
         if include_delivery:
-            for f in getattr(p, "files", None) or []:
+            for f in all_files:
+                if getattr(f, "tier_id", None) is not None:
+                    continue
                 files.append(
                     ProductFileItemOut(
                         id=f.id,
@@ -166,11 +194,45 @@ class ProductOut(BaseModel):
                         is_image=is_image_name(f.file_name),
                     )
                 )
+        tiers_out: List[ProductTierOut] = []
+        raw_tiers = sorted(
+            list(getattr(p, "tiers", None) or []),
+            key=lambda t: (t.sort_order, t.id),
+        )
+        for t in raw_tiers:
+            if not include_delivery and not t.enabled:
+                continue
+            tier_files: List[ProductFileItemOut] = []
+            if include_delivery:
+                for f in all_files:
+                    if getattr(f, "tier_id", None) != t.id:
+                        continue
+                    tier_files.append(
+                        ProductFileItemOut(
+                            id=f.id,
+                            file_name=f.file_name,
+                            is_image=is_image_name(f.file_name),
+                        )
+                    )
+            tiers_out.append(
+                ProductTierOut(
+                    id=t.id,
+                    name=t.name,
+                    subtitle=t.subtitle or "",
+                    price=t.price,
+                    sort_order=t.sort_order,
+                    enabled=bool(t.enabled),
+                    delivery_content=(t.delivery_content or "") if include_delivery else None,
+                    files=tier_files,
+                )
+            )
+        enabled_tiers = [t for t in raw_tiers if t.enabled]
+        effective_price = min((t.price for t in enabled_tiers), default=p.price) if enabled_tiers else p.price
         sale_mode = "commission" if is_commission_mode(getattr(p, "sale_mode", None)) else "normal"
         return cls(
             id=p.id,
             name=p.name,
-            price=p.price,
+            price=effective_price,
             desc=p.desc or "",
             cover=p.cover or "p1",
             cover_url=cover_public_url(getattr(p, "cover_image", None)),
@@ -180,6 +242,7 @@ class ProductOut(BaseModel):
             delivery_content=(p.delivery_content or "") if include_delivery else None,
             file_name=(files[0].file_name if files else getattr(p, "file_name", None)) if include_delivery else None,
             files=files,
+            tiers=tiers_out,
             sale_mode=sale_mode,
             deposit_amount=None,
             balance_amount=None,
@@ -195,6 +258,7 @@ class ProductIn(BaseModel):
     status: str = "on"
     category_id: Optional[int] = None
     sale_mode: str = "normal"
+    tiers: Optional[List[ProductTierIn]] = None
 
 
 class CoverUploadOut(BaseModel):
@@ -219,6 +283,7 @@ class CartItemIn(BaseModel):
     id: int
     name: str
     price: float
+    tier_id: Optional[int] = None
 
 
 class CheckoutIn(BaseModel):
@@ -236,6 +301,8 @@ class DeliveryOut(BaseModel):
     id: str
     order_id: str
     product_id: int
+    tier_id: Optional[int] = None
+    tier_name: Optional[str] = None
     product_name: str
     payload: str
     file_name: Optional[str] = None
@@ -252,6 +319,8 @@ class DeliveryOut(BaseModel):
 
 class OrderItemOut(BaseModel):
     product_id: int
+    tier_id: Optional[int] = None
+    tier_name: Optional[str] = None
     name: str
     price: float
     payload: Optional[str] = None
@@ -290,6 +359,12 @@ class OrderOut(BaseModel):
 
 class PayBalanceIn(BaseModel):
     payment_method_id: str = Field(default="", description="公开支付方式 ID：{channel_id}:{method}")
+
+
+class OrderDeliveryPayloadIn(BaseModel):
+    product_id: Optional[int] = None
+    tier_id: Optional[int] = None
+    payload: str = ""
 
 
 class CheckoutOut(BaseModel):

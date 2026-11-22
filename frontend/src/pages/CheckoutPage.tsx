@@ -114,9 +114,16 @@ export function CheckoutPage() {
                 const idx = items.indexOf(item)
                 const qty = cartLineQty(item)
                 return (
-                  <li key={`${item.id}-${i}`} className="flex items-start justify-between gap-4 py-4">
+                  <li key={`${item.id}-${item.tier_id ?? 'base'}-${i}`} className="flex items-start justify-between gap-4 py-4">
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-ink">{item.name}</div>
+                      <div className="font-semibold text-ink">
+                        {item.name}
+                        {item.tier_name ? (
+                          <span className="ml-2 inline-block rounded-md bg-[#eef4f1] px-2 py-0.5 text-[0.74rem] font-semibold text-teal">
+                            {item.tier_name}
+                          </span>
+                        ) : null}
+                      </div>
                       <div className="mt-1 text-[0.8rem] text-ink-mute">
                         ¥{item.price} / 件
                         {item.payment ? ` · 加购渠道偏好：${item.payment.label} · ${item.payment.channel_name}` : ''}

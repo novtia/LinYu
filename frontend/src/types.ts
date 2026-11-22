@@ -15,6 +15,17 @@ export interface Category {
   created_at: string
 }
 
+export interface ProductTier {
+  id: number
+  name: string
+  subtitle?: string
+  price: number
+  sort_order: number
+  enabled: boolean
+  delivery_content?: string | null
+  files?: ProductFileItem[]
+}
+
 export interface Product {
   id: number
   name: string
@@ -29,6 +40,7 @@ export interface Product {
   /** 付费文件原始名，仅管理端可见 */
   file_name?: string | null
   files?: ProductFileItem[]
+  tiers?: ProductTier[]
   sale_mode?: 'normal' | 'commission'
   deposit_amount?: number | null
   balance_amount?: number | null
@@ -43,6 +55,8 @@ export interface ProductFileItem {
 
 export interface CartItem {
   id: number
+  tier_id?: number | null
+  tier_name?: string | null
   name: string
   price: number
   quantity: number
@@ -62,6 +76,8 @@ export interface CartItem {
 
 export interface OrderItem {
   product_id: number
+  tier_id?: number | null
+  tier_name?: string | null
   name: string
   price: number
   payload?: string | null
@@ -108,6 +124,8 @@ export interface Delivery {
   id: string
   order_id: string
   product_id: number
+  tier_id?: number | null
+  tier_name?: string | null
   product_name: string
   payload: string
   file_name?: string | null

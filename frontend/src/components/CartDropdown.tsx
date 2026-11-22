@@ -54,10 +54,17 @@ export function CartDropdown() {
       ) : (
         <ul className="max-h-[min(42vh,280px)] space-y-0 overflow-y-auto">
           {items.map((item, i) => (
-            <li key={`${item.id}-${i}`} className="border-t border-[var(--line)] py-3 first:border-t-0 first:pt-0 last:pb-0">
+            <li key={`${item.id}-${item.tier_id ?? 'base'}-${i}`} className="border-t border-[var(--line)] py-3 first:border-t-0 first:pt-0 last:pb-0">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[0.9rem] font-medium text-ink">{item.name}</div>
+                  <div className="truncate text-[0.9rem] font-medium text-ink">
+                    {item.name}
+                    {item.tier_name ? (
+                      <span className="ml-1.5 inline-block rounded-md bg-[#eef4f1] px-1.5 py-0.5 text-[0.7rem] font-semibold text-teal">
+                        {item.tier_name}
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="mt-0.5 text-[0.75rem] text-ink-mute">
                     {item.delivered ? '已发货' : item.payment ? item.payment.label : '待结算'}
                     {!item.delivered && cartLineQty(item) > 1 ? ` · ¥${item.price} / 件` : ''}

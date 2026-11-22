@@ -25,6 +25,8 @@ backups/
 # 部署产物与含凭据的本地配置（勿提交）
 _deploy/
 lingxia-deploy.zip
+lingxia-app.tgz
+lingxia-dist.tgz
 .cursor/rules/server-deploy.mdc
 
 # Logs & editor

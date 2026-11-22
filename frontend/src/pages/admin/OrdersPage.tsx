@@ -194,10 +194,12 @@ export function OrdersPage({
   const [uploading, setUploading] = useState(false)
   const [recalling, setRecalling] = useState(false)
   const [replenishing, setReplenishing] = useState(false)
+  const [savingDelivery, setSavingDelivery] = useState(false)
   const [deletingId, setDeletingId] = useState('')
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [batchDeleting, setBatchDeleting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const uploadTargetRef = useRef<{ productId: number; tierId?: number | null } | undefined>(undefined)
 
   const filtered = useMemo(
     () =>
@@ -328,26 +330,71 @@ export function OrdersPage({
 
   async function handleUpload(file: File) {
     if (!id) return
+    const current = detail && detail.id === id ? detail : orders.find((o) => o.id === id)
+    const isCommission = current ? isCommissionOrder(current) : false
     setUploading(true)
     try {
-      await api.upload(`/api/orders/${id}/files`, file)
-      await reloadDetail()
-      showToast('稿件已上传')
+      if (isCommission) {
+        await api.upload(`/api/orders/${encodeURIComponent(id)}/files`, file)
+        await reloadDetail()
+        showToast('稿件已上传')
+      } else {
+        const target = uploadTargetRef.current
+        const o = await api.upload<Order>(`/api/orders/${encodeURIComponent(id)}/delivery/files`, file, {
+          product_id: target?.productId,
+          tier_id: target?.tierId ?? null,
+        })
+        setDetail(o)
+        setOrders((prev) => prev.map((x) => (x.id === o.id ? o : x)))
+        showToast('发货文件已添加')
+      }
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : '上传失败')
     } finally {
+      uploadTargetRef.current = undefined
       setUploading(false)
     }
   }
 
   async function handleDelete(fileId: string) {
     if (!id) return
+    const current = detail && detail.id === id ? detail : orders.find((o) => o.id === id)
+    const isCommission = current ? isCommissionOrder(current) : false
+    if (!isCommission && !window.confirm('确定从该订单的发货内容中删除此文件？')) return
     try {
-      await api.delete(`/api/orders/${id}/files/${fileId}`)
-      await reloadDetail()
-      showToast('已删除稿件')
+      if (isCommission) {
+        await api.delete(`/api/orders/${encodeURIComponent(id)}/files/${encodeURIComponent(fileId)}`)
+        await reloadDetail()
+        showToast('已删除稿件')
+      } else {
+        const o = await api.delete<Order>(`/api/orders/${encodeURIComponent(id)}/delivery/files/${encodeURIComponent(fileId)}`)
+        setDetail(o)
+        setOrders((prev) => prev.map((x) => (x.id === o.id ? o : x)))
+        showToast('已删除发货文件')
+      }
     } catch (e) {
       showToast(e instanceof ApiError ? e.message : '删除失败')
+    }
+  }
+
+  async function handleSavePayload(payload: string, target?: { productId: number; tierId?: number | null }) {
+    if (!id) return false
+    setSavingDelivery(true)
+    try {
+      const o = await api.put<Order>(`/api/orders/${encodeURIComponent(id)}/delivery/payload`, {
+        product_id: target?.productId ?? null,
+        tier_id: target?.tierId ?? null,
+        payload,
+      })
+      setDetail(o)
+      setOrders((prev) => prev.map((x) => (x.id === o.id ? o : x)))
+      showToast('发货内容已保存')
+      return true
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : '保存失败')
+      return false
+    } finally {
+      setSavingDelivery(false)
     }
   }
 
@@ -683,9 +730,13 @@ export function OrdersPage({
               uploading={uploading}
               recalling={recalling}
               replenishing={replenishing}
+              savingDelivery={savingDelivery}
               deleting={deletingId === active.id}
               onCopy={copyText}
-              onUploadClick={() => fileRef.current?.click()}
+              onUploadClick={(target) => {
+                uploadTargetRef.current = target
+                fileRef.current?.click()
+              }}
               onDownload={async (url, name) => {
                 try {
                   await api.download(url, name)
@@ -694,6 +745,7 @@ export function OrdersPage({
                 }
               }}
               onDelete={handleDelete}
+              onSavePayload={handleSavePayload}
               onRecallDelivery={handleRecallDelivery}
               onReplenish={handleReplenish}
               onDeleteOrder={() => void handleDeleteOrder(active.id)}

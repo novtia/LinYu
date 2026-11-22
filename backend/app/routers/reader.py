@@ -130,6 +130,9 @@ def _sorted_files(delivery: Delivery) -> List[DeliveryFile]:
 
 def _book_title(delivery: Delivery, row: DeliveryFile, files: List[DeliveryFile]) -> str:
     base = (delivery.product_name or "").strip() or Path(row.file_name).stem
+    tier_name = (getattr(delivery, "tier_name", None) or "").strip()
+    if tier_name:
+        base = f"{base} · {tier_name}"
     book_files = [f for f in files if is_book_file(f.file_name)]
     if len(book_files) > 1:
         return f"{base} · {Path(row.file_name).stem}"

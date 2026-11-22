@@ -1,6 +1,6 @@
-import { type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Copy, FileText, Image as ImageIcon, Lock, Mail, MessageSquare, PackagePlus, Trash2, Upload } from 'lucide-react'
+import { Copy, FileText, Image as ImageIcon, Lock, Mail, MessageSquare, PackagePlus, Pencil, Trash2, Upload } from 'lucide-react'
 import { formatWords } from '../lib/commission'
 import { channelLabel, isCommissionOrder, isDoneStatus, itemFiles, orderTitle } from '../lib/orderDisplay'
 import { orderCompactLabel, orderDotClass } from '../lib/orderStatus'
@@ -43,12 +43,14 @@ type Props = {
   uploading?: boolean
   recalling?: boolean
   replenishing?: boolean
+  savingDelivery?: boolean
   deleting?: boolean
   hideChatLink?: boolean
   onCopy: (text: string, ok?: string) => void
-  onUploadClick: () => void
+  onUploadClick: (target?: { productId: number; tierId?: number | null }) => void
   onDownload: (url: string, name: string) => void
   onDelete: (fileId: string) => void
+  onSavePayload?: (payload: string, target?: { productId: number; tierId?: number | null }) => Promise<boolean> | boolean
   onRecallDelivery?: () => void
   onReplenish?: () => void
   onDeleteOrder?: () => void
@@ -59,12 +61,14 @@ export function AdminOrderDetail({
   uploading,
   recalling,
   replenishing,
+  savingDelivery,
   deleting,
   hideChatLink,
   onCopy,
   onUploadClick,
   onDownload,
   onDelete,
+  onSavePayload,
   onRecallDelivery,
   onReplenish,
   onDeleteOrder,
@@ -73,6 +77,30 @@ export function AdminOrderDetail({
   const files = allOrderFiles(order)
   const locked = isDoneStatus(order.status)
   const canEdit = commission && (order.status === 'deposit_paid' || order.status === 'awaiting_balance')
+  const canEditNormal = !commission && (order.status === 'paid' || order.status === 'completed') && !!onSavePayload
+  const [editingDelivery, setEditingDelivery] = useState(false)
+  const [editingIdx, setEditingIdx] = useState(0)
+  const [draftPayload, setDraftPayload] = useState('')
+
+  useEffect(() => {
+    setEditingDelivery(false)
+    setEditingIdx(0)
+  }, [order.id])
+
+  function startEditPayload(idx: number) {
+    const target = order.items[idx]
+    if (!target) return
+    setEditingIdx(idx)
+    setDraftPayload(target.payload || '')
+    setEditingDelivery(true)
+  }
+
+  async function savePayloadEdit() {
+    const target = order.items[editingIdx]
+    if (!target || !onSavePayload) return
+    const ok = await onSavePayload(draftPayload, { productId: target.product_id, tierId: target.tier_id ?? null })
+    if (ok) setEditingDelivery(false)
+  }
   const lockedForBuyer = commission && !locked && files.length > 0
   const step = flowNow(order)
   const payments = [...(order.payments || [])]
@@ -204,8 +232,121 @@ export function AdminOrderDetail({
         )}
       </Section>
 
-      <Section title={commission ? '稿件交付' : '发放内容'} extra={`${files.length} 个文件`}>
-        {files.length ? (
+      <Section
+        title={commission ? '稿件交付' : '发放内容'}
+        extra={`${files.length} 个文件`}
+        action={
+          canEditNormal && !editingDelivery ? (
+            <button
+              type="button"
+              onClick={() => startEditPayload(0)}
+              className="inline-flex items-center gap-1 text-[0.74rem] font-bold text-teal hover:underline"
+            >
+              <Pencil className="h-3 w-3" strokeWidth={1.8} />
+              编辑文本
+            </button>
+          ) : null
+        }
+      >
+        {canEditNormal ? (
+          <div className="mt-2 space-y-4">
+            {order.items.map((it, idx) => {
+              const itemFileList = itemFiles(it)
+              const isEditingThis = editingDelivery && editingIdx === idx
+              return (
+                <div key={`${it.product_id}-${it.tier_id ?? 'base'}-${idx}`} className={order.items.length > 1 ? 'border-b border-[var(--line)] pb-3 last:border-b-0 last:pb-0' : ''}>
+                  {order.items.length > 1 ? (
+                    <div className="mb-1.5 flex items-center justify-between gap-2 text-[0.76rem] font-semibold text-ink-soft">
+                      <span>{it.tier_name ? `${it.name}（${it.tier_name}）` : it.name}</span>
+                      {!isEditingThis ? (
+                        <button type="button" className="text-[0.72rem] font-bold text-teal hover:underline" onClick={() => startEditPayload(idx)}>
+                          编辑文本
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {itemFileList.length ? (
+                    <ul className="m-0 list-none p-0">
+                      {itemFileList.map((f) => (
+                        <li key={f.id} className="flex items-center gap-2.5 border-b border-[var(--line)] py-2.5 last:border-b-0">
+                          <div className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-sm bg-[rgba(15,110,92,.1)] text-teal">
+                            {f.is_image ? <ImageIcon className="h-3.5 w-3.5" strokeWidth={1.8} /> : <FileText className="h-3.5 w-3.5" strokeWidth={1.8} />}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <b className="block truncate text-[0.8rem]">{f.file_name}</b>
+                            {locked ? <small className="text-[0.7rem] text-teal">已解锁</small> : null}
+                          </div>
+                          <div className="flex shrink-0 gap-2.5">
+                            {f.download_url ? (
+                              <button
+                                type="button"
+                                className="border-0 bg-transparent p-0 text-[0.74rem] font-bold text-teal hover:underline"
+                                onClick={() => onDownload(f.download_url!, f.file_name)}
+                              >
+                                下载
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="border-0 bg-transparent p-0 text-[0.74rem] font-semibold text-danger hover:underline"
+                              onClick={() => onDelete(f.id)}
+                            >
+                              删除
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {isEditingThis ? (
+                    <div className="mt-2.5 space-y-2 rounded-sm border border-[var(--line-strong)] bg-white p-2.5">
+                      <textarea
+                        rows={5}
+                        value={draftPayload}
+                        onChange={(e) => setDraftPayload(e.target.value)}
+                        placeholder="输入发放给买家的文本内容（支持 Markdown、网盘链接或提取码；留空表示清除文本）"
+                        className="w-full resize-y border-0 bg-transparent text-[0.82rem] leading-relaxed outline-none"
+                      />
+                      <div className="flex justify-end gap-2 border-t border-[var(--line)] pt-2">
+                        <button
+                          type="button"
+                          disabled={savingDelivery}
+                          onClick={() => setEditingDelivery(false)}
+                          className="h-7 rounded-md border border-[var(--line-strong)] px-2.5 text-[0.74rem] font-semibold"
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingDelivery}
+                          onClick={() => void savePayloadEdit()}
+                          className="h-7 rounded-md bg-teal px-3 text-[0.74rem] font-bold text-white hover:bg-teal-deep disabled:opacity-60"
+                        >
+                          {savingDelivery ? '保存中…' : '保存文本'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : it.payload ? (
+                    <div className="mt-2 min-w-0 text-[0.84rem]">
+                      <MarkdownContent content={it.payload} />
+                    </div>
+                  ) : itemFileList.length === 0 ? (
+                    <p className="mt-2 mb-0 text-[0.8rem] text-ink-mute">未发放</p>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => onUploadClick({ productId: it.product_id, tierId: it.tier_id ?? null })}
+                    className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-sm border border-dashed border-[var(--line-strong)] px-3.5 py-2.5 text-[0.78rem] text-ink-mute transition hover:border-teal hover:text-teal disabled:opacity-60"
+                  >
+                    <Upload className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    {uploading ? '上传中…' : '上传 / 添加发货文件'}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        ) : files.length ? (
           <ul className="m-0 mt-2 list-none p-0">
             {files.map((f) => (
               <li key={f.id} className="flex items-center gap-2.5 border-b border-[var(--line)] py-2.5 last:border-b-0">
@@ -257,7 +398,7 @@ export function AdminOrderDetail({
           <button
             type="button"
             disabled={uploading}
-            onClick={onUploadClick}
+            onClick={() => onUploadClick()}
             className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-sm border border-dashed border-[var(--line-strong)] px-3.5 py-3.5 text-[0.78rem] text-ink-mute transition hover:border-teal hover:text-teal disabled:opacity-60"
           >
             <Upload className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -341,12 +482,15 @@ export function AdminOrderDetail({
   )
 }
 
-function Section({ title, extra, children }: { title: string; extra?: string; children: ReactNode }) {
+function Section({ title, extra, action, children }: { title: string; extra?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="mt-7">
       <h3 className="m-0 flex items-baseline justify-between gap-2 border-b border-[var(--line)] pb-2.5 text-[0.76rem] font-bold tracking-[0.08em] text-ink-soft">
-        {title}
-        {extra ? <small className="font-medium tracking-normal text-ink-mute">{extra}</small> : null}
+        <span>{title}</span>
+        <span className="flex items-center gap-3 font-medium tracking-normal text-ink-mute">
+          {extra ? <small>{extra}</small> : null}
+          {action}
+        </span>
       </h3>
       {children}
     </section>

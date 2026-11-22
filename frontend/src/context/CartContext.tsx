@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { clampCartQty } from '../components/QuantityStepper'
-import type { CartItem, Product, PublicPaymentMethod } from '../types'
+import type { CartItem, Product, ProductTier, PublicPaymentMethod } from '../types'
 
 const CART_KEY = 'lingxia_cart'
 
@@ -16,10 +16,16 @@ function paymentFrom(method?: PublicPaymentMethod | null): CartItem['payment'] {
   }
 }
 
+function cartKey(productId: number, tierId?: number | null) {
+  return `${productId}:${tierId ?? ''}`
+}
+
 function asCartItem(raw: Record<string, unknown>, delivered: boolean): CartItem | null {
   if (typeof raw.id !== 'number' || typeof raw.price !== 'number') return null
   return {
     id: raw.id,
+    tier_id: typeof raw.tier_id === 'number' ? raw.tier_id : null,
+    tier_name: typeof raw.tier_name === 'string' ? raw.tier_name : null,
     name: typeof raw.name === 'string' ? raw.name : String(raw.id),
     price: raw.price,
     quantity: clampCartQty(typeof raw.quantity === 'number' ? raw.quantity : 1),
@@ -35,17 +41,18 @@ function asCartItem(raw: Record<string, unknown>, delivered: boolean): CartItem 
 }
 
 function mergePending(items: CartItem[]): CartItem[] {
-  const merged = new Map<number, CartItem>()
+  const merged = new Map<string, CartItem>()
   for (const it of items) {
-    const prev = merged.get(it.id)
+    const key = cartKey(it.id, it.tier_id)
+    const prev = merged.get(key)
     if (prev) {
-      merged.set(it.id, {
+      merged.set(key, {
         ...prev,
         quantity: clampCartQty(prev.quantity + it.quantity),
         payment: it.payment || prev.payment,
       })
     } else {
-      merged.set(it.id, it)
+      merged.set(key, it)
     }
   }
   return [...merged.values()]
@@ -80,6 +87,7 @@ export function expandCartLines(items: CartItem[]) {
   return items.flatMap((it) =>
     Array.from({ length: cartLineQty(it) }, () => ({
       id: it.id,
+      tier_id: it.tier_id ?? null,
       name: it.name,
       price: it.price,
     })),
@@ -93,7 +101,11 @@ interface CartContextValue {
   openCart: () => void
   closeCart: () => void
   toggleCart: () => void
-  addProduct: (p: Product, payment?: PublicPaymentMethod | null, options?: { openDrawer?: boolean; quantity?: number }) => void
+  addProduct: (
+    p: Product,
+    payment?: PublicPaymentMethod | null,
+    options?: { openDrawer?: boolean; quantity?: number; tier?: ProductTier | null },
+  ) => void
   setQuantity: (index: number, quantity: number) => void
   removeAt: (index: number) => void
   markDelivered: (payloads: { id: number; payload: string }[]) => void
@@ -120,39 +132,54 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items])
 
-  const addProduct = useCallback((p: Product, payment?: PublicPaymentMethod | null, options?: { openDrawer?: boolean; quantity?: number }) => {
-    if (p.sale_mode === 'commission') return
-    const addQty = clampCartQty(options?.quantity ?? 1)
-    const nextPayment = paymentFrom(payment)
-    setItems((prev) => {
-      const idx = prev.findIndex((it) => !it.delivered && it.id === p.id)
-      if (idx >= 0) {
-        const next = [...prev]
-        const cur = next[idx]
-        next[idx] = {
-          ...cur,
-          name: p.name,
-          price: p.price,
-          quantity: clampCartQty(cur.quantity + addQty),
-          payment: nextPayment || cur.payment,
+  const addProduct = useCallback(
+    (
+      p: Product,
+      payment?: PublicPaymentMethod | null,
+      options?: { openDrawer?: boolean; quantity?: number; tier?: ProductTier | null },
+    ) => {
+      if (p.sale_mode === 'commission') return
+      const pickedTier = options?.tier ?? (p.tiers && p.tiers.length > 0 ? p.tiers[0] : null)
+      const tierId = pickedTier ? pickedTier.id : null
+      const tierName = pickedTier ? pickedTier.name : null
+      const unitPrice = pickedTier ? pickedTier.price : p.price
+      const addQty = clampCartQty(options?.quantity ?? 1)
+      const nextPayment = paymentFrom(payment)
+      setItems((prev) => {
+        const idx = prev.findIndex((it) => !it.delivered && it.id === p.id && (it.tier_id ?? null) === tierId)
+        if (idx >= 0) {
+          const next = [...prev]
+          const cur = next[idx]
+          next[idx] = {
+            ...cur,
+            name: p.name,
+            tier_id: tierId,
+            tier_name: tierName,
+            price: unitPrice,
+            quantity: clampCartQty(cur.quantity + addQty),
+            payment: nextPayment || cur.payment,
+          }
+          return next
         }
-        return next
-      }
-      return [
-        ...prev,
-        {
-          id: p.id,
-          name: p.name,
-          price: p.price,
-          quantity: addQty,
-          delivered: false,
-          payload: '',
-          payment: nextPayment,
-        },
-      ]
-    })
-    if (options?.openDrawer !== false) setOpen(true)
-  }, [])
+        return [
+          ...prev,
+          {
+            id: p.id,
+            tier_id: tierId,
+            tier_name: tierName,
+            name: p.name,
+            price: unitPrice,
+            quantity: addQty,
+            delivered: false,
+            payload: '',
+            payment: nextPayment,
+          },
+        ]
+      })
+      if (options?.openDrawer !== false) setOpen(true)
+    },
+    [],
+  )
 
   const setQuantity = useCallback((index: number, quantity: number) => {
     setItems((prev) => {

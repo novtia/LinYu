@@ -441,6 +441,8 @@ function ProductCard({
   onAdd: () => void
 }) {
   const commission = isCommissionProduct(product)
+  const tiers = product.tiers || []
+  const hasMultiTiers = tiers.length > 1
   const money = splitMoney(product.price)
   const tag = commission ? '定制约稿' : product.category_name || '作品'
 
@@ -495,6 +497,7 @@ function ProductCard({
             <small className="text-[0.78rem] font-bold tracking-normal text-ink-mute">
               {money.frac}
               {commission ? '/k' : ''}
+              {hasMultiTiers ? ' 起' : ''}
             </small>
           </span>
           <div className="flex gap-2">
@@ -505,6 +508,13 @@ function ProductCard({
               >
                 <PenLine className="h-[13px] w-[13px]" strokeWidth={1.8} />
                 约稿
+              </Link>
+            ) : hasMultiTiers ? (
+              <Link
+                to={`/product/${product.id}`}
+                className="inline-flex h-[38px] items-center gap-1.5 rounded-[10px] bg-ink px-4 text-[0.84rem] font-bold text-white transition hover:bg-teal-deep"
+              >
+                选套餐
               </Link>
             ) : (
               <>

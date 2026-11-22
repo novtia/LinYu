@@ -73,6 +73,31 @@ class Product(Base):
         cascade="all, delete-orphan",
         order_by="ProductFile.sort_order",
     )
+    tiers: Mapped[List["ProductTier"]] = relationship(
+        back_populates="product",
+        cascade="all, delete-orphan",
+        order_by="ProductTier.sort_order, ProductTier.id",
+    )
+
+
+class ProductTier(Base):
+    __tablename__ = "product_tiers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    name: Mapped[str] = mapped_column(String(64))
+    subtitle: Mapped[str] = mapped_column(String(128), default="", server_default="")
+    price: Mapped[float] = mapped_column(Float)
+    delivery_content: Mapped[str] = mapped_column(Text, default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    product: Mapped["Product"] = relationship(back_populates="tiers")
+    files: Mapped[List["ProductFile"]] = relationship(
+        back_populates="tier",
+        order_by="ProductFile.sort_order",
+    )
 
 
 class ProductFile(Base):
@@ -80,12 +105,14 @@ class ProductFile(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    tier_id: Mapped[Optional[int]] = mapped_column(ForeignKey("product_tiers.id"), nullable=True, index=True)
     file_path: Mapped[str] = mapped_column(String(512))
     file_name: Mapped[str] = mapped_column(String(255))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     product: Mapped["Product"] = relationship(back_populates="files")
+    tier: Mapped[Optional["ProductTier"]] = relationship(back_populates="files")
 
 
 class Order(Base):
@@ -118,6 +145,8 @@ class OrderItem(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     order_id: Mapped[str] = mapped_column(String(64), ForeignKey("orders.id"))
     product_id: Mapped[int] = mapped_column(Integer)
+    tier_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    tier_name: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     name: Mapped[str] = mapped_column(String(128))
     price: Mapped[float] = mapped_column(Float)
 
@@ -148,6 +177,8 @@ class Delivery(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     order_id: Mapped[str] = mapped_column(String(64), ForeignKey("orders.id"))
     product_id: Mapped[int] = mapped_column(Integer)
+    tier_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    tier_name: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     product_name: Mapped[str] = mapped_column(String(128))
     payload: Mapped[str] = mapped_column(Text)
     file_path: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)

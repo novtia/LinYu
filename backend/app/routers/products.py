@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session, joinedload
 
 from ..database import get_db
 from ..deps import get_admin_user, get_optional_user
-from ..models import Category, Product, ProductFile, User
-from ..schemas import AssetUploadOut, CoverUploadOut, MessageOut, ProductFileOut, ProductIn, ProductOut
+from ..models import Category, Product, ProductFile, ProductTier, User
+from ..schemas import AssetUploadOut, CoverUploadOut, MessageOut, ProductFileOut, ProductIn, ProductOut, ProductTierIn
 from ..services.commission import SALE_COMMISSION, normalize_sale_mode, split_price
 from ..services.delivery import random_id
 from ..services.files import (
@@ -32,7 +32,7 @@ def _out(p: Product, *, include_delivery: bool = False) -> ProductOut:
 def _get_product(db: Session, product_id: int) -> Product:
     product = (
         db.query(Product)
-        .options(joinedload(Product.category), joinedload(Product.files))
+        .options(joinedload(Product.category), joinedload(Product.files), joinedload(Product.tiers))
         .filter(Product.id == product_id)
         .first()
     )
@@ -42,7 +42,10 @@ def _get_product(db: Session, product_id: int) -> Product:
 
 
 def _sync_legacy_file(product: Product) -> None:
-    files = sorted(list(product.files or []), key=lambda f: f.sort_order)
+    files = sorted(
+        [f for f in (product.files or []) if getattr(f, "tier_id", None) is None],
+        key=lambda f: f.sort_order,
+    )
     if files:
         product.file_path = files[0].file_path
         product.file_name = files[0].file_name
@@ -51,14 +54,23 @@ def _sync_legacy_file(product: Product) -> None:
         product.file_name = None
 
 
-def _next_file_sort(product: Product) -> int:
-    files = list(product.files or [])
+def _next_file_sort(product: Product, tier_id: Optional[int] = None) -> int:
+    files = [f for f in (product.files or []) if getattr(f, "tier_id", None) == tier_id]
     if not files:
         return 0
     return max(f.sort_order for f in files) + 1
 
 
-async def _add_product_file(db: Session, product: Product, file: UploadFile) -> ProductFile:
+async def _add_product_file(
+    db: Session,
+    product: Product,
+    file: UploadFile,
+    tier_id: Optional[int] = None,
+) -> ProductFile:
+    if tier_id is not None:
+        tier = next((t for t in (product.tiers or []) if t.id == tier_id), None)
+        if not tier:
+            raise HTTPException(status_code=404, detail="套餐不存在")
     try:
         stored, original = await save_upload(file, str(product.id))
     except ValueError as e:
@@ -66,13 +78,15 @@ async def _add_product_file(db: Session, product: Product, file: UploadFile) -> 
     row = ProductFile(
         id="pf_" + random_id(length=8),
         product_id=product.id,
+        tier_id=tier_id,
         file_path=stored,
         file_name=original,
-        sort_order=_next_file_sort(product),
+        sort_order=_next_file_sort(product, tier_id),
     )
     db.add(row)
     product.files.append(row)
-    _sync_legacy_file(product)
+    if tier_id is None:
+        _sync_legacy_file(product)
     db.commit()
     db.refresh(row)
     return row
@@ -89,10 +103,59 @@ def _validate_category(db: Session, category_id: Optional[int]) -> None:
 def _validated_sale_mode(body: ProductIn) -> str:
     mode = normalize_sale_mode(body.sale_mode)
     if mode == SALE_COMMISSION:
-        deposit, balance = split_price(body.price)
-        if deposit < 0.01 or balance < 0.01:
-            raise HTTPException(status_code=400, detail="约稿单价须至少 0.02 元/千字，以便拆分定金与尾款")
+        has_enabled_tier = any(t.enabled for t in (body.tiers or []))
+        if not has_enabled_tier:
+            deposit, balance = split_price(body.price)
+            if deposit < 0.01 or balance < 0.01:
+                raise HTTPException(status_code=400, detail="约稿单价须至少 0.02 元/千字，以便拆分定金与尾款")
+        for t in body.tiers or []:
+            if t.enabled:
+                deposit, balance = split_price(t.price)
+                if deposit < 0.01 or balance < 0.01:
+                    raise HTTPException(status_code=400, detail=f"套餐「{t.name.strip() or '未命名'}」约稿单价须至少 0.02 元/千字")
     return mode
+
+
+def _sync_product_tiers(db: Session, product: Product, tiers_in: Optional[List[ProductTierIn]]) -> None:
+    if tiers_in is None:
+        return
+    existing_by_id = {t.id: t for t in (product.tiers or [])}
+    kept_ids: set[int] = set()
+    for idx, item in enumerate(tiers_in):
+        name = (item.name or "").strip()
+        if not name:
+            raise HTTPException(status_code=400, detail="套餐名称不能为空")
+        subtitle = (item.subtitle or "").strip()
+        sort_order = item.sort_order if item.sort_order is not None else idx
+        if item.id is not None and item.id in existing_by_id:
+            tier = existing_by_id[item.id]
+            tier.name = name[:64]
+            tier.subtitle = subtitle[:128]
+            tier.price = float(item.price)
+            tier.delivery_content = item.delivery_content or ""
+            tier.sort_order = sort_order
+            tier.enabled = bool(item.enabled)
+            kept_ids.add(tier.id)
+        else:
+            tier = ProductTier(
+                product_id=product.id,
+                name=name[:64],
+                subtitle=subtitle[:128],
+                price=float(item.price),
+                delivery_content=item.delivery_content or "",
+                sort_order=sort_order,
+                enabled=bool(item.enabled),
+            )
+            db.add(tier)
+            product.tiers.append(tier)
+    for old in list(product.tiers or []):
+        if old.id is not None and old.id not in kept_ids:
+            for f in [pf for pf in list(product.files or []) if getattr(pf, "tier_id", None) == old.id]:
+                delete_stored(f.file_path)
+                product.files.remove(f)
+                db.delete(f)
+            product.tiers.remove(old)
+            db.delete(old)
 
 
 @router.get("", response_model=List[ProductOut])
@@ -102,7 +165,7 @@ def list_products(
     viewer: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    q = db.query(Product).options(joinedload(Product.category))
+    q = db.query(Product).options(joinedload(Product.category), joinedload(Product.tiers))
     include_off = all and bool(viewer and viewer.role == "admin")
     if not include_off:
         q = q.filter(Product.status == "on")
@@ -116,7 +179,7 @@ def admin_list_products(
     _: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
-    products = db.query(Product).options(joinedload(Product.category)).all()
+    products = db.query(Product).options(joinedload(Product.category), joinedload(Product.tiers)).all()
     return [_out(p) for p in products]
 
 
@@ -160,6 +223,7 @@ def create_product(
     db: Session = Depends(get_db),
 ):
     _validate_category(db, body.category_id)
+    sale_mode = _validated_sale_mode(body)
     product = Product(
         name=body.name,
         price=body.price,
@@ -168,9 +232,11 @@ def create_product(
         cover=body.cover or "p1",
         status=body.status or "on",
         category_id=body.category_id,
-        sale_mode=_validated_sale_mode(body),
+        sale_mode=sale_mode,
     )
     db.add(product)
+    db.flush()
+    _sync_product_tiers(db, product, body.tiers)
     db.commit()
     db.refresh(product)
     return _out(_get_product(db, product.id), include_delivery=True)
@@ -185,6 +251,7 @@ def update_product(
 ):
     product = _get_product(db, product_id)
     _validate_category(db, body.category_id)
+    sale_mode = _validated_sale_mode(body)
     product.name = body.name
     product.price = body.price
     product.desc = body.desc
@@ -192,7 +259,8 @@ def update_product(
     product.cover = body.cover or "p1"
     product.status = body.status or "on"
     product.category_id = body.category_id
-    product.sale_mode = _validated_sale_mode(body)
+    product.sale_mode = sale_mode
+    _sync_product_tiers(db, product, body.tiers)
     db.commit()
     return _out(_get_product(db, product.id), include_delivery=True)
 
@@ -200,13 +268,14 @@ def update_product(
 @router.post("/{product_id}/files", response_model=ProductFileOut)
 async def upload_product_files(
     product_id: int,
+    tier_id: Optional[int] = Query(default=None),
     file: UploadFile = File(...),
     _: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
-    """上传一个付费文件，可连续调用多次。"""
+    """上传一个付费文件，可连续调用多次；指定 tier_id 时绑定到对应套餐。"""
     product = _get_product(db, product_id)
-    row = await _add_product_file(db, product, file)
+    row = await _add_product_file(db, product, file, tier_id=tier_id)
     return ProductFileOut(id=row.id, file_name=row.file_name, is_image=is_image_name(row.file_name))
 
 

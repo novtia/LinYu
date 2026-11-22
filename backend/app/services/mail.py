@@ -124,7 +124,10 @@ def notify_order_emails(db: Session, order: Order) -> None:
 
     settings = load_settings(db)
     site_name = settings["sys"].name or "领匣"
-    products = "、".join(it.name for it in order.items) or "—"
+    products = "、".join(
+        f"{it.name}（{it.tier_name}）" if getattr(it, "tier_name", None) else it.name
+        for it in order.items
+    ) or "—"
 
     buyer_email = (order.email or "").strip()
     if not buyer_email and order.user_id:

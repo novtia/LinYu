@@ -86,12 +86,17 @@ export const api = {
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PATCH', body: body !== undefined ? JSON.stringify(body) : undefined }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
-  upload: async <T>(path: string, file: File): Promise<T> => {
+  upload: async <T>(path: string, file: File, fields?: Record<string, string | number | null | undefined>): Promise<T> => {
     const headers = new Headers()
     const token = getToken()
     if (token) headers.set('Authorization', `Bearer ${token}`)
     const form = new FormData()
     form.append('file', file)
+    if (fields) {
+      for (const [k, v] of Object.entries(fields)) {
+        if (v !== undefined && v !== null) form.append(k, String(v))
+      }
+    }
     const res = await fetch(path, { method: 'POST', headers, body: form })
     if (!res.ok) {
       let detail = '上传失败'

@@ -62,7 +62,11 @@ export function splitMoney(n: number) {
 }
 
 export function orderTitle(o: Order) {
-  return o.items.map((i) => i.name).join('、') || '订单'
+  return (
+    o.items
+      .map((i) => (i.tier_name ? `${i.name}（${i.tier_name}）` : i.name))
+      .join('、') || '订单'
+  )
 }
 
 export function isCommissionOrder(o: Pick<Order, 'sale_mode'>) {

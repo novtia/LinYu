@@ -25,7 +25,7 @@ import {
   splitPrice,
 } from '../lib/commission'
 import { coverGlyph, formatMoney, splitMoney } from '../lib/orderDisplay'
-import type { CheckoutResult, CommissionThread, Product, PublicPaymentMethod } from '../types'
+import type { CheckoutResult, CommissionThread, Product, ProductTier, PublicPaymentMethod } from '../types'
 
 const FLOW = [
   { n: '1', title: '沟通设定', desc: '人设、尺度、禁触先聊清楚，不定稿不收费' },
@@ -68,6 +68,17 @@ export function CommissionProductView({ product }: { product: Product }) {
   const [checkoutEmail, setCheckoutEmail] = useState('')
   const [thread, setThread] = useState<CommissionThread | null>(null)
   const [catalog, setCatalog] = useState<Product[]>([])
+  const tiers = useMemo(() => product.tiers || [], [product.tiers])
+  const [selectedTierId, setSelectedTierId] = useState<number | null>(() => {
+    if (!tiers.length) return null
+    const q = Number(searchParams.get('tier'))
+    return (Number.isFinite(q) && tiers.find((t) => t.id === q)?.id) || tiers[0].id
+  })
+  const selectedTier: ProductTier | null = useMemo(
+    () => (tiers.length ? tiers.find((t) => t.id === selectedTierId) || tiers[0] : null),
+    [tiers, selectedTierId],
+  )
+  const unitRate = selectedTier ? selectedTier.price : product.price
   const talkRef = useRef<HTMLDivElement>(null)
   const { user, loading: authLoading, publicSettings, refreshMe, openAuth } = useAuth()
   const { showToast } = useToast()
@@ -75,7 +86,7 @@ export function CommissionProductView({ product }: { product: Product }) {
   const debugMode = !!publicSettings?.debugMode
   const needEmail = !authLoading && !user?.email
   const brand = publicSettings?.name || '领匣'
-  const rate = splitMoney(product.price)
+  const rate = splitMoney(unitRate)
   const serial = `LX-COMMISSION-${String(product.id).padStart(2, '0')}`
 
   useEffect(() => {
@@ -111,9 +122,9 @@ export function CommissionProductView({ product }: { product: Product }) {
   }, [user, pane, product.id, showToast])
 
   const quote = useMemo(() => {
-    const total = commissionTotal(product.price, words)
+    const total = commissionTotal(unitRate, words)
     return { total, ...splitPrice(total) }
-  }, [product.price, words])
+  }, [unitRate, words])
 
   const related = useMemo(() => relatedOf(catalog, product), [catalog, product])
   const payHint = payment ? payHintOf(payment) : ''
@@ -181,7 +192,7 @@ export function CommissionProductView({ product }: { product: Product }) {
     setBuying(true)
     try {
       const res = await api.post<CheckoutResult>('/api/orders/checkout', {
-        items: [{ id: product.id, name: product.name, price: product.price }],
+        items: [{ id: product.id, tier_id: selectedTier ? selectedTier.id : null, name: product.name, price: unitRate }],
         payment_method_id: payment?.id || '',
         word_count: words,
         ...(needEmail ? { email } : {}),
@@ -266,6 +277,41 @@ export function CommissionProductView({ product }: { product: Product }) {
                   </span>
                 ))}
               </div>
+
+              {tiers.length > 0 ? (
+                <div className="mt-4">
+                  <span className="pd-flabel !mt-0">选择约稿档位</span>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {tiers.map((t) => {
+                      const active = selectedTier?.id === t.id
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setSelectedTierId(t.id)}
+                          className={`flex items-start justify-between gap-2.5 rounded-[14px] border px-3.5 py-2.5 text-left transition ${
+                            active
+                              ? 'border-teal bg-[#f2f8f5] shadow-[0_0_0_1px_var(--teal)]'
+                              : 'border-[var(--line-strong)] bg-white hover:border-ink/40'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className={`truncate text-[0.86rem] font-bold ${active ? 'text-teal-deep' : 'text-ink'}`}>
+                              {t.name}
+                            </div>
+                            {t.subtitle ? (
+                              <div className="mt-0.5 truncate text-[0.73rem] text-ink-mute">{t.subtitle}</div>
+                            ) : null}
+                          </div>
+                          <span className={`shrink-0 font-[family-name:var(--font-mono)] text-[0.82rem] font-bold ${active ? 'text-teal' : 'text-ink-soft'}`}>
+                            {formatPerK(t.price)}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ) : null}
 
               <dl className="cm-q-grid">
                 <div className="cm-q-cell">
@@ -371,7 +417,7 @@ export function CommissionProductView({ product }: { product: Product }) {
                   <>
                     {debugMode ? '调试模式将跳过真实支付' : payHint ? <>将跳转 <b>{payHint}</b> 完成支付</> : '选择支付方式后跳转收银台'}
                     {' · '}
-                    {formatWords(words)} · {formatPerK(product.price)}
+                    {formatWords(words)} · {formatPerK(unitRate)}
                   </>
                 ) : (
                   <>最少 {MIN_WORDS.toLocaleString('zh-CN')} 字起约</>

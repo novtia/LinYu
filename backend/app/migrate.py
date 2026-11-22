@@ -632,6 +632,33 @@ def _migrate_usdt_invoices(conn) -> None:
     )
 
 
+def _migrate_product_tiers(conn) -> None:
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS product_tiers (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER NOT NULL,
+                name VARCHAR(64) NOT NULL,
+                subtitle VARCHAR(128) DEFAULT '',
+                price FLOAT NOT NULL,
+                delivery_content TEXT DEFAULT '',
+                sort_order INTEGER DEFAULT 0,
+                enabled BOOLEAN DEFAULT 1,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(product_id) REFERENCES products (id)
+            )
+            """
+        )
+    )
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_product_tiers_product_id ON product_tiers (product_id)"))
+    if _table_exists(conn, "product_files"):
+        cols = _table_columns(conn, "product_files")
+        if "tier_id" not in cols:
+            conn.execute(text("ALTER TABLE product_files ADD COLUMN tier_id INTEGER"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_product_files_tier_id ON product_files (tier_id)"))
+
+
 def migrate_schema(engine: Engine) -> None:
     """Add new columns / rebuild legacy tables for SQLite."""
     alterations = {
@@ -645,6 +672,12 @@ def migrate_schema(engine: Engine) -> None:
         "deliveries": [
             ("file_path", "VARCHAR(512)"),
             ("file_name", "VARCHAR(255)"),
+            ("tier_id", "INTEGER"),
+            ("tier_name", "VARCHAR(64)"),
+        ],
+        "order_items": [
+            ("tier_id", "INTEGER"),
+            ("tier_name", "VARCHAR(64)"),
         ],
         "orders": [
             ("payment_channel_id", "VARCHAR(64)"),
@@ -673,3 +706,4 @@ def migrate_schema(engine: Engine) -> None:
         _migrate_commission_thread_order(conn)
         _migrate_product_chat_loose(conn)
         _migrate_usdt_invoices(conn)
+        _migrate_product_tiers(conn)

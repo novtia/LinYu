@@ -21,6 +21,8 @@ def _out(d: Delivery) -> DeliveryOut:
         id=d.id,
         order_id=d.order_id,
         product_id=d.product_id,
+        tier_id=getattr(d, "tier_id", None),
+        tier_name=getattr(d, "tier_name", None),
         product_name=d.product_name,
         payload=d.payload,
         file_name=files[0].file_name if files else d.file_name,
