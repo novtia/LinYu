@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" rx="22" fill="#FAF8F3"/>
+  <!-- Minimalist Deep Celadon Book-Box Monogram -->
+  <rect x="12" y="12" width="96" height="96" rx="20" fill="#1B423B"/>
+  <rect x="18" y="18" width="84" height="84" rx="15" stroke="#B89454" stroke-width="1.5" stroke-opacity="0.55"/>
+  <!-- Traditional Thread-Bound Spine Stitches on Left (四眼线装订线) -->
+  <line x1="33" y1="22" x2="33" y2="98" stroke="#FAF6EC" stroke-width="2.2" stroke-opacity="0.85"/>
+  <line x1="22" y1="34" x2="33" y2="34" stroke="#D4AF6A" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="22" y1="51" x2="33" y2="51" stroke="#D4AF6A" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="22" y1="69" x2="33" y2="69" stroke="#D4AF6A" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="22" y1="86" x2="33" y2="86" stroke="#D4AF6A" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Geometric Casket Silhouette 匚 -->
+  <path d="M45 32 H88 V40 M45 32 V88 H88 V80" stroke="#FAF6EC" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Centered Ruyi Cloud Lock Clasp (如意云头玉锁) -->
+  <path d="M54 54 C54 48.5, 59 45, 65 45 C71 45, 76 48.5, 76 54 C80 54.5, 83 58, 83 62 C83 67, 78.5 70, 73 70 H57 C51.5 70, 47 67, 47 62 C47 58, 50 54.5, 54 54 Z" fill="#D4AF6A"/>
+  <!-- Cinnabar Seal Dot Keyhole -->
+  <circle cx="65" cy="58" r="4.2" fill="#B63B2E"/>
+  <path d="M65 61 V66" stroke="#1B423B" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

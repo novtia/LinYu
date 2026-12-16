@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Check, Copy, Mail, ReceiptText, ShoppingBag } from 'lucide-react'
 import { ApiError, api } from '../lib/api'
+import { useIsMobile } from '../lib/useIsMobile'
+import { ProductDetailMobile } from './mobile/ProductDetailMobile'
 import { getGuestEmail, setGuestEmail } from '../lib/guestEmail'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
@@ -87,6 +89,7 @@ export function ProductDetailPage() {
   const { user, loading: authLoading, publicSettings, refreshMe } = useAuth()
   const { showToast } = useToast()
   const { showPurchaseResult } = usePurchaseResult()
+  const isMobile = useIsMobile()
   const needEmail = !authLoading && !user?.email
 
   useEffect(() => {
@@ -312,6 +315,45 @@ export function ProductDetailPage() {
       : isFree
         ? '免费领取'
         : `立即购买 ${formatMoney(lineTotal)}`
+
+  if (isMobile) {
+    return (
+      <ProductDetailMobile
+        product={product}
+        tiers={tiers}
+        selectedTier={selectedTier}
+        ownedTierIds={ownedTierIds}
+        owned={owned}
+        selectTier={selectTier}
+        money={money}
+        qty={qty}
+        setQuantity={setQuantity}
+        lineTotal={lineTotal}
+        debugMode={debugMode}
+        isFree={isFree}
+        payment={payment}
+        setPayment={setPayment}
+        setPaymentRequired={setPaymentRequired}
+        needEmail={needEmail}
+        checkoutEmail={checkoutEmail}
+        setCheckoutEmail={setCheckoutEmail}
+        buying={buying}
+        buyLabel={buyLabel}
+        onBuy={() => void handleBuyNow()}
+        onAddCart={() => {
+          addProduct(product, payment, { openDrawer: true, quantity: qty, tier: selectedTier })
+          const label = selectedTier ? `${product.name}（${selectedTier.name}）` : product.name
+          showToast(qty > 1 ? `已加入购物车：${label} ×${qty}` : `已加入购物车：${label}`)
+        }}
+        onCopyPayload={() => {
+          if (!owned?.payload) return
+          navigator.clipboard?.writeText(owned.payload).then(() => showToast('已复制发放内容')).catch(() => {})
+        }}
+        onDownloadFile={downloadFile}
+        related={related}
+      />
+    )
+  }
 
   return (
     <>

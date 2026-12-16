@@ -72,11 +72,7 @@ function Reader({ id }: { id: string }) {
 
 export function ReaderPage() {
   const { id = '' } = useParams()
-  const { user, loading, openAuth } = useAuth()
-
-  useEffect(() => {
-    if (!loading && !user) openAuth('login')
-  }, [loading, user, openAuth])
+  const { loading } = useAuth()
 
   useEffect(() => {
     const prev = document.title
@@ -87,18 +83,7 @@ export function ReaderPage() {
 
   return (
     <>
-      {loading ? (
-        <State title="正在打开…" />
-      ) : !user ? (
-        <State title="登录后继续阅读" text="阅读进度、书签会保存在你的账号里，换设备也能续读。">
-          <button type="button" className="main" onClick={() => openAuth('login')}>
-            登录 / 注册
-          </button>
-          <Link to="/">回到首页</Link>
-        </State>
-      ) : (
-        <Reader id={id} key={id} />
-      )}
+      {loading ? <State title="正在打开…" /> : <Reader id={id} key={id} />}
       <AuthModal />
     </>
   )

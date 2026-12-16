@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ShoppingBag } from 'lucide-react'
+import { Menu, ShoppingBag, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useChatSocket } from '../context/ChatSocketContext'
@@ -23,6 +24,7 @@ export function Topbar() {
   const { count, open: cartOpen, closeCart, toggleCart } = useCart()
   const { showToast } = useToast()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const cartRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -44,6 +46,7 @@ export function Topbar() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuOpen(false)
+        setDrawerOpen(false)
         closeCart()
       }
     }
@@ -54,6 +57,15 @@ export function Topbar() {
       document.removeEventListener('keydown', onKey)
     }
   }, [closeCart])
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [drawerOpen])
 
   return (
     <header className="shop-top">
@@ -88,31 +100,6 @@ export function Topbar() {
           </Link>
         </nav>
         <div className="shop-right">
-          <Link
-            to="/shelf"
-            className={`inline-flex h-9 shrink-0 items-center rounded-[10px] px-1.5 text-[0.8rem] font-semibold text-ink-soft min-[641px]:hidden ${
-              shelfOn ? 'text-ink' : ''
-            }`}
-          >
-            书架
-          </Link>
-          <Link
-            to="/commissions"
-            className={`relative inline-flex h-9 shrink-0 items-center rounded-[10px] px-1.5 text-[0.8rem] font-semibold text-ink-soft min-[641px]:hidden ${
-              commissionsOn ? 'text-ink' : ''
-            }`}
-          >
-            约稿
-            {unreadUser > 0 ? <span className="dot-n">{unreadUser > 99 ? '99+' : unreadUser}</span> : null}
-          </Link>
-          <Link
-            to="/orders"
-            className={`inline-flex h-9 shrink-0 items-center rounded-[10px] px-1.5 text-[0.8rem] font-semibold text-ink-soft min-[641px]:hidden ${
-              ordersOn ? 'text-ink' : ''
-            }`}
-          >
-            订单
-          </Link>
           <div className="relative" ref={cartRef}>
             <button
               type="button"
@@ -224,8 +211,113 @@ export function Topbar() {
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            className="shop-mob-menu-btn"
+            aria-label="打开导航菜单"
+            aria-expanded={drawerOpen}
+            onClick={() => {
+              closeCart()
+              setMenuOpen(false)
+              setDrawerOpen(true)
+            }}
+          >
+            <Menu className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
         </div>
       </div>
+
+      {/* 手机端单行横向网页导航条 */}
+      <nav className="shop-subnav" aria-label="移动端主导航">
+        <Link to="/" className={shopOn ? 'active' : undefined}>
+          商城
+        </Link>
+        <Link to={{ pathname: '/', hash: 'commission' }} className={commissionOn ? 'active' : undefined}>
+          约稿
+        </Link>
+        <Link to="/shelf" className={shelfOn ? 'active' : undefined}>
+          我的书架
+        </Link>
+        <Link to="/orders" className={ordersOn ? 'active' : undefined}>
+          我的订单
+        </Link>
+        <Link to="/commissions" className={commissionsOn ? 'active' : undefined}>
+          我的约稿
+          {unreadUser > 0 ? <span className="nav-unread">{unreadUser > 99 ? '99+' : unreadUser}</span> : null}
+        </Link>
+      </nav>
+
+      {/* 手机端网页侧边菜单抽屉（挂载到 body 避免被 header backdrop-filter 劫持 fixed） */}
+      {typeof document !== 'undefined'
+        ? createPortal(
+            <>
+              {drawerOpen ? <div className="shop-drawer-mask" onClick={() => setDrawerOpen(false)} aria-hidden /> : null}
+              <aside className={`shop-drawer ${drawerOpen ? 'open' : ''}`} aria-label="站点菜单">
+                <div className="shop-drawer-head">
+                  <span className="shop-brand">
+                    <span className="brand-mark" aria-hidden />
+                    {brand}
+                  </span>
+                  <button type="button" className="shop-drawer-close" onClick={() => setDrawerOpen(false)} aria-label="关闭菜单">
+                    <X className="h-[18px] w-[18px]" strokeWidth={2} />
+                  </button>
+                </div>
+                <div className="shop-drawer-links">
+                  <Link to="/" className={shopOn ? 'active' : undefined} onClick={() => setDrawerOpen(false)}>
+                    商城首页
+                  </Link>
+                  <Link to={{ pathname: '/', hash: 'commission' }} className={commissionOn ? 'active' : undefined} onClick={() => setDrawerOpen(false)}>
+                    定制约稿
+                  </Link>
+                  <Link to="/shelf" className={shelfOn ? 'active' : undefined} onClick={() => setDrawerOpen(false)}>
+                    我的书架
+                  </Link>
+                  <Link to="/orders" className={ordersOn ? 'active' : undefined} onClick={() => setDrawerOpen(false)}>
+                    我的订单
+                  </Link>
+                  <Link to="/commissions" className={commissionsOn ? 'active' : undefined} onClick={() => setDrawerOpen(false)}>
+                    <span>我的约稿</span>
+                    {unreadUser > 0 ? <span className="cm-unread">{unreadUser > 99 ? '99+' : unreadUser}</span> : null}
+                  </Link>
+                  {user?.role === 'admin' ? (
+                    <Link to="/admin" onClick={() => setDrawerOpen(false)}>
+                      进入控制台
+                    </Link>
+                  ) : null}
+                </div>
+                <div className="shop-drawer-foot">
+                  {user ? (
+                    <button
+                      type="button"
+                      className="shop-drawer-auth danger"
+                      onClick={() => {
+                        setDrawerOpen(false)
+                        logout()
+                        showToast('已退出登录')
+                        navigate('/')
+                      }}
+                    >
+                      退出登录（{user.username}）
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="shop-drawer-auth"
+                      onClick={() => {
+                        setDrawerOpen(false)
+                        openAuth('login')
+                      }}
+                    >
+                      登录 / 注册
+                    </button>
+                  )}
+                </div>
+              </aside>
+            </>,
+            document.body,
+          )
+        : null}
     </header>
   )
 }

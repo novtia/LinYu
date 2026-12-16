@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" rx="22" fill="#FAF8F3"/>
+  <!-- Authentic Cinnabar Stone Seal Block -->
+  <rect x="11" y="11" width="98" height="98" rx="16" fill="#B63B2E"/>
+  <!-- Subtle Gold-Leaf Flecks -->
+  <circle cx="92" cy="24" r="2" fill="#E6C88C" fill-opacity="0.75"/>
+  <circle cx="86" cy="20" r="1.2" fill="#E6C88C" fill-opacity="0.55"/>
+  <circle cx="24" cy="94" r="1.5" fill="#E6C88C" fill-opacity="0.65"/>
+  <!-- Begonia-Corner Inner Seal Frame (海棠角印边) -->
+  <path d="M26 20 H94 A6 6 0 0 0 100 26 V94 A6 6 0 0 0 94 100 H26 A6 6 0 0 0 20 94 V26 A6 6 0 0 0 26 20 Z" stroke="#FAF6EE" stroke-width="2.6" stroke-opacity="0.92"/>
+  <!-- Hand-Carved Stone Distressing Nicks -->
+  <path d="M18 46 H23 M97 72 H102 M52 18 V23" stroke="#B63B2E" stroke-width="2.4"/>
+  <!-- Seal-Script Calligraphy of 匣 (篆书「匣」字骨) -->
+  <!-- Outer Casket 匚 -->
+  <path d="M31 31 H89 M33 31 V89 H90" stroke="#FAF6EE" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M84 27 L90 31 L84 35" stroke="#E6C88C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Inner Compartments 甲 -->
+  <rect x="45" y="41" width="35" height="27" rx="3.5" stroke="#FAF6EE" stroke-width="4.4"/>
+  <path d="M45 54.5 H80 M62.5 41 V81" stroke="#FAF6EE" stroke-width="4.4" stroke-linecap="round"/>
+  <circle cx="85" cy="80" r="3" fill="#E6C88C"/>
+</svg>

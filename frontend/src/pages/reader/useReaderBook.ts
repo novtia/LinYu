@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from '../../lib/api'
+import { ApiError, getToken } from '../../lib/api'
 import {
+  loadGuestMarks,
+  loadGuestProgress,
   readerApi,
+  saveGuestMarks,
+  saveGuestProgress,
   saveProgressKeepalive,
   type BookInfo,
   type BookMark,
@@ -39,6 +43,8 @@ export function useReaderBook(fileId: string): ReaderLoad {
   const timer = useRef(0)
   const readRef = useRef(readSet)
   readRef.current = readSet
+  const bookRef = useRef(book)
+  bookRef.current = book
 
   useEffect(() => {
     let alive = true
@@ -50,10 +56,16 @@ export function useReaderBook(fileId: string): ReaderLoad {
       .book(fileId)
       .then((b) => {
         if (!alive) return
-        setBook(b)
-        setMarks(b.bookmarks)
+        const isGuest = !getToken()
+        const localProg = isGuest ? loadGuestProgress(fileId) : null
+        const localMarks = isGuest ? loadGuestMarks(fileId) : null
+        const merged: BookInfo = isGuest
+          ? { ...b, progress: localProg ?? b.progress, bookmarks: localMarks ?? b.bookmarks }
+          : b
+        setBook(merged)
+        setMarks(merged.bookmarks)
         const done = new Set<number>()
-        for (let i = 0; i < (b.progress?.ch ?? 0); i++) done.add(i)
+        for (let i = 0; i < (merged.progress?.ch ?? 0); i++) done.add(i)
         setReadSet(done)
       })
       .catch((e) => {
@@ -74,6 +86,11 @@ export function useReaderBook(fileId: string): ReaderLoad {
     if (!dirty.current || !latest.current) return
     dirty.current = false
     const { ch, pct } = latest.current
+    if (!getToken()) {
+      const b = bookRef.current
+      saveGuestProgress(fileId, ch, pct, b?.chapters.length || 1, b?.chapters[ch]?.title)
+      return
+    }
     readerApi.saveProgress(fileId, ch, pct).catch(() => {})
   }, [fileId])
 
@@ -82,6 +99,11 @@ export function useReaderBook(fileId: string): ReaderLoad {
     const beacon = () => {
       if (!dirty.current || !latest.current) return
       dirty.current = false
+      if (!getToken()) {
+        const b = bookRef.current
+        saveGuestProgress(fileId, latest.current.ch, latest.current.pct, b?.chapters.length || 1, b?.chapters[latest.current.ch]?.title)
+        return
+      }
       saveProgressKeepalive(fileId, latest.current.ch, latest.current.pct)
     }
     const onVis = () => document.visibilityState === 'hidden' && beacon()
@@ -137,6 +159,15 @@ export function useReaderBook(fileId: string): ReaderLoad {
 
   const addMark = useCallback(
     async (ch: number, pct: number, text: string) => {
+      if (!getToken()) {
+        const m: BookMark = { ch, pct, text: text.trim().slice(0, 250), created_at: new Date().toISOString() }
+        setMarks((prev) => {
+          const next = [...prev.filter((x) => x.ch !== ch), m].sort((a, b) => a.ch - b.ch)
+          saveGuestMarks(fileId, next)
+          return next
+        })
+        return
+      }
       const m = await readerApi.addBookmark(fileId, ch, pct, text)
       setMarks((prev) => [...prev.filter((x) => x.ch !== ch), m].sort((a, b) => a.ch - b.ch))
     },
@@ -145,6 +176,14 @@ export function useReaderBook(fileId: string): ReaderLoad {
 
   const removeMark = useCallback(
     async (ch: number) => {
+      if (!getToken()) {
+        setMarks((prev) => {
+          const next = prev.filter((x) => x.ch !== ch)
+          saveGuestMarks(fileId, next)
+          return next
+        })
+        return
+      }
       await readerApi.removeBookmark(fileId, ch)
       setMarks((prev) => prev.filter((x) => x.ch !== ch))
     },

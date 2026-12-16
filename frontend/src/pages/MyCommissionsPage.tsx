@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } fr
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, MessageSquareDashed, PanelLeft, PenLine, ReceiptText } from 'lucide-react'
 import { ApiError, api } from '../lib/api'
+import { useIsMobile } from '../lib/useIsMobile'
+import { MyCommissionsMobile } from './mobile/MyCommissionsMobile'
 import { eventThread, upsertThread } from '../lib/chatSocket'
 import { formatWords, isCommissionProduct } from '../lib/commission'
 import { orderCompactLabel, orderDotTone } from '../lib/orderStatus'
@@ -74,6 +76,7 @@ function ThreadList({
 
 export function MyCommissionsPage() {
   const { user, loading: authLoading, publicSettings, openAuth } = useAuth()
+  const isMobile = useIsMobile()
   const { connected, subscribe } = useChatSocket()
   const { showToast } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -111,11 +114,6 @@ export function MyCommissionsPage() {
       })
       .catch(() => {})
   }, [])
-
-  useEffect(() => {
-    if (authLoading) return
-    if (!user) openAuth('login')
-  }, [authLoading, user, openAuth])
 
   useEffect(() => {
     if (!fromPay || payHinted.current || busy) return
@@ -250,6 +248,26 @@ export function MyCommissionsPage() {
     return <div className="wrap py-20 text-center text-ink-mute">加载中…</div>
   }
 
+  if (isMobile) {
+    return (
+      <MyCommissionsMobile
+        user={user}
+        threads={threads}
+        active={active}
+        busy={busy}
+        visible={visible}
+        commissionHref={commissionHref}
+        initialShowChat={Boolean(orderParam || threadParam)}
+        onSelectThread={selectThread}
+        onUnread={applyUnread}
+        onOrderChange={(tid, status) =>
+          setThreads((prev) => prev.map((t) => (t.id === tid ? { ...t, order_status: status } : t)))
+        }
+        onOpenAuth={() => openAuth('login')}
+      />
+    )
+  }
+
   if (!user) {
     return (
       <main className="pb-20 pt-8 md:pt-10">
@@ -339,7 +357,7 @@ export function MyCommissionsPage() {
                 <button
                   type="button"
                   aria-label="关闭约稿订单"
-                  className="fixed inset-0 z-[45] hidden bg-[rgba(20,32,28,.35)] max-[860px]:block"
+                  className="fixed inset-0 z-[75] hidden bg-[rgba(20,32,28,.35)] max-[860px]:block"
                   onClick={() => setDrawerOpen(false)}
                 />
               ) : null}
@@ -353,7 +371,7 @@ export function MyCommissionsPage() {
               </aside>
 
               <aside
-                className={`fixed inset-y-0 left-0 z-50 hidden w-[min(320px,86vw)] flex-col bg-white shadow-[8px_0_28px_-20px_rgba(20,32,28,.45)] transition-transform duration-200 ease-out max-[860px]:flex ${
+                className={`fixed inset-y-0 left-0 z-[80] hidden w-[min(320px,86vw)] flex-col bg-white shadow-[8px_0_28px_-20px_rgba(20,32,28,.45)] transition-transform duration-200 ease-out max-[860px]:flex ${
                   drawerOpen ? 'translate-x-0' : '-translate-x-full'
                 }`}
               >

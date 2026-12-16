@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { cartLineQty, cartLineTotal, useCart } from '../context/CartContext'
@@ -9,6 +11,16 @@ export function CartDropdown() {
   const { items, count, open, closeCart, removeAt, setQuantity } = useCart()
   const { showToast } = useToast()
   const navigate = useNavigate()
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false,
+  )
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const onChange = () => setIsMobile(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   const pending = items.filter((it) => !it.delivered)
   const total = pending.reduce((s, it) => s + cartLineTotal(it), 0)
@@ -32,12 +44,17 @@ export function CartDropdown() {
     }
   }
 
-  return (
+  const content = (
     <div
       role="dialog"
       aria-label="购物车"
       onClick={(e) => e.stopPropagation()}
-      className="fixed top-[4.25rem] right-3 left-3 z-50 max-h-[min(72vh,520px)] overflow-hidden rounded-[16px] border border-[var(--line)] bg-white p-4 shadow-[0_22px_48px_-28px_rgba(20,32,28,.45)] md:absolute md:top-[calc(100%+10px)] md:right-auto md:left-1/2 md:w-[360px] md:max-h-[min(46vh,420px)] md:-translate-x-1/2"
+      onMouseDown={(e) => e.stopPropagation()}
+      className={
+        isMobile
+          ? 'fixed inset-x-0 bottom-0 z-[95] flex max-h-[82vh] flex-col overflow-hidden rounded-t-[22px] border-t border-[var(--line)] bg-white p-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] shadow-[0_-16px_44px_rgba(20,32,28,0.22)]'
+          : 'absolute top-[calc(100%+10px)] left-1/2 z-50 w-[360px] max-h-[min(46vh,420px)] -translate-x-1/2 overflow-hidden rounded-[16px] border border-[var(--line)] bg-white p-4 shadow-[0_22px_48px_-28px_rgba(20,32,28,.45)]'
+      }
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="min-w-0 font-[family-name:var(--font-display)] text-[1.05rem] font-bold tracking-tight">
@@ -113,4 +130,21 @@ export function CartDropdown() {
       </div>
     </div>
   )
+
+  if (isMobile && typeof document !== 'undefined') {
+    return createPortal(
+      <>
+        <div
+          className="fixed inset-0 z-[90] bg-[rgba(20,32,28,0.42)] backdrop-blur-[2px]"
+          onClick={closeCart}
+          onMouseDown={(e) => e.stopPropagation()}
+          aria-hidden
+        />
+        {content}
+      </>,
+      document.body,
+    )
+  }
+
+  return content
 }

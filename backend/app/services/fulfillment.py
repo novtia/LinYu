@@ -341,6 +341,172 @@ def replenish_order(db: Session, order: Order) -> int:
     return attached
 
 
+def _is_order_own_file(order: Order, file_path: Optional[str]) -> bool:
+    """管理员在订单详情里单独上传的文件（save_upload 以订单号为前缀），同步时保留。"""
+    if not file_path:
+        return False
+    return file_path.replace("\\", "/").startswith(f"files/{order.id}_")
+
+
+def _delivery_signature(delivery: Delivery) -> tuple:
+    files = sorted(
+        ((f.file_path, f.file_name, f.sort_order) for f in (delivery.files or [])),
+        key=lambda x: (x[2], x[0] or ""),
+    )
+    return (delivery.payload or "", delivery.file_path, tuple(files))
+
+
+def sync_order_to_latest(
+    db: Session,
+    order: Order,
+    *,
+    product_cache: Optional[dict] = None,
+) -> tuple[bool, List[str]]:
+    """把一笔成品订单的发货文件/文案替换为商品当前的最新数据。
+
+    - 商品当前文件：保留已有记录（保持阅读进度），缺的补上
+    - 已不在商品里的旧文件：从订单移除
+    - 管理员为该订单单独上传的文件：保留
+    - 商品已删除或当前没有任何文件和文案：跳过，不清空订单
+    返回 (是否有改动, 被移除的文件路径列表)。磁盘清理交给调用方。
+    """
+    cache = product_cache if product_cache is not None else {}
+    changed = False
+    removed_paths: List[str] = []
+    seen: set[tuple[int, Optional[int]]] = set()
+
+    for it in order.items or []:
+        tier_id = getattr(it, "tier_id", None)
+        key = (it.product_id, tier_id)
+        if key in seen:
+            continue
+        seen.add(key)
+
+        if it.product_id not in cache:
+            cache[it.product_id] = (
+                db.query(Product)
+                .options(joinedload(Product.files), joinedload(Product.tiers))
+                .filter(Product.id == it.product_id)
+                .first()
+            )
+        product = cache[it.product_id]
+        if not product:
+            continue
+        sources, content = _product_sources(product, tier_id=tier_id)
+        if not sources and not content:
+            continue
+
+        delivery = _find_item_delivery(list(order.deliveries or []), it.product_id, tier_id)
+        if not delivery:
+            delivery = Delivery(
+                id="d_" + random_id(),
+                order_id=order.id,
+                product_id=it.product_id,
+                tier_id=tier_id,
+                tier_name=getattr(it, "tier_name", None),
+                product_name=it.name,
+                payload="",
+                created_at=datetime.utcnow(),
+            )
+            db.add(delivery)
+            order.deliveries.append(delivery)
+            db.flush()
+            changed = True
+
+        before = _delivery_signature(delivery)
+
+        # 历史单文件记录（只有 delivery.file_path，没有 DeliveryFile 行）先转成行再统一处理
+        if not (delivery.files or []) and delivery.file_path:
+            delivery.files.append(
+                DeliveryFile(
+                    id="df_" + random_id(length=8),
+                    file_path=delivery.file_path,
+                    file_name=delivery.file_name or "已购文件",
+                    sort_order=0,
+                )
+            )
+
+        source_index = {}
+        for i, (path, name) in enumerate(sources):
+            source_index.setdefault(path, (i, name))
+
+        kept_source_paths: set[str] = set()
+        own_rows: List[DeliveryFile] = []
+        for row in sorted(list(delivery.files or []), key=lambda f: (f.sort_order, f.id)):
+            path = row.file_path
+            if path in source_index and path not in kept_source_paths:
+                idx, name = source_index[path]
+                row.sort_order = idx
+                row.file_name = name
+                kept_source_paths.add(path)
+            elif _is_order_own_file(order, path) and path not in kept_source_paths:
+                own_rows.append(row)
+            else:
+                db.query(ReadingProgress).filter(ReadingProgress.file_id == row.id).delete(synchronize_session=False)
+                db.query(ReadingBookmark).filter(ReadingBookmark.file_id == row.id).delete(synchronize_session=False)
+                delivery.files.remove(row)
+                db.delete(row)
+                if path:
+                    removed_paths.append(path)
+
+        for path, (idx, name) in source_index.items():
+            if path in kept_source_paths:
+                continue
+            delivery.files.append(
+                DeliveryFile(
+                    id="df_" + random_id(length=8),
+                    file_path=path,
+                    file_name=name,
+                    sort_order=idx,
+                )
+            )
+
+        for j, row in enumerate(own_rows):
+            row.sort_order = len(source_index) + j
+
+        has_files = bool(delivery.files)
+        delivery.payload = content or ("" if has_files else EMPTY_DELIVERY_NOTE)
+        _sync_delivery_head(delivery)
+
+        if _delivery_signature(delivery) != before:
+            changed = True
+
+    return changed, removed_paths
+
+
+def sync_all_orders_to_latest(db: Session) -> dict:
+    """一键把所有已完成的成品订单同步为商品当前的最新发货数据。"""
+    from sqlalchemy.orm import selectinload
+
+    orders = (
+        db.query(Order)
+        .options(
+            selectinload(Order.items),
+            selectinload(Order.deliveries).selectinload(Delivery.files),
+        )
+        .filter(Order.status == "completed")
+        .all()
+    )
+    cache: dict = {}
+    scanned = 0
+    updated = 0
+    removed_paths: List[str] = []
+    for order in orders:
+        if is_commission_mode(getattr(order, "sale_mode", None)):
+            continue
+        scanned += 1
+        changed, removed = sync_order_to_latest(db, order, product_cache=cache)
+        if changed:
+            updated += 1
+        removed_paths.extend(removed)
+
+    db.flush()
+    db.commit()
+    cleaned = delete_stored_if_unreferenced(db, removed_paths)
+    db.commit()
+    return {"scanned": scanned, "updated": updated, "cleaned": cleaned}
+
+
 def _resolve_target_item(order: Order, product_id: Optional[int], tier_id: Optional[int]) -> OrderItem:
     items = list(order.items or [])
     if not items:
@@ -392,7 +558,20 @@ def _is_shared_file_path(db: Session, file_path: Optional[str], *, exclude_df_id
         q = q.filter(DeliveryFile.id != exclude_df_id)
     if q.first():
         return True
+    if db.query(Delivery.id).filter(Delivery.file_path == file_path).first():
+        return True
     return False
+
+
+def delete_stored_if_unreferenced(db: Session, file_paths) -> int:
+    """仅在商品与任何订单都不再引用时才删除磁盘文件。调用前须先删除/flush 对应数据库记录。"""
+    db.flush()
+    removed = 0
+    for path in dict.fromkeys(p for p in (file_paths or []) if p):
+        if not _is_shared_file_path(db, path):
+            delete_stored(path)
+            removed += 1
+    return removed
 
 
 def _sync_delivery_head(delivery: Delivery) -> None:

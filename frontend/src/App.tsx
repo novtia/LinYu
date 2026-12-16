@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
+import { AuthorChatProvider } from './context/AuthorChatContext'
 import { ChatSocketProvider } from './context/ChatSocketContext'
 import { CartProvider } from './context/CartContext'
 import { PurchaseResultProvider } from './context/PurchaseResultContext'
@@ -37,7 +38,8 @@ export default function App() {
         <ChatSocketProvider>
           <CartProvider>
             <ToastProvider>
-              <PurchaseResultProvider>
+              <AuthorChatProvider>
+                <PurchaseResultProvider>
                 <Routes>
                 <Route element={<ShopLayout />}>
                   <Route path="/" element={<ShopPage />} />
@@ -70,7 +72,8 @@ export default function App() {
                   <Route path="website" element={<div className="lx-desk -m-4 min-h-full bg-fog px-5 py-6 md:-m-6 md:px-7 md:py-7"><SettingsDesk focus="website" /></div>} />
                 </Route>
                 </Routes>
-              </PurchaseResultProvider>
+                </PurchaseResultProvider>
+              </AuthorChatProvider>
             </ToastProvider>
           </CartProvider>
         </ChatSocketProvider>

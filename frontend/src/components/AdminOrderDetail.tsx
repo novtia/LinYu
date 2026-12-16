@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Copy, FileText, Image as ImageIcon, Lock, Mail, MessageSquare, PackagePlus, Pencil, Trash2, Upload } from 'lucide-react'
+import { CheckCircle2, Copy, FileText, Image as ImageIcon, Lock, Mail, MessageSquare, PackagePlus, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { formatWords } from '../lib/commission'
 import { channelLabel, isCommissionOrder, isDoneStatus, itemFiles, orderTitle } from '../lib/orderDisplay'
 import { orderCompactLabel, orderDotClass } from '../lib/orderStatus'
@@ -10,6 +10,15 @@ import type { Order, OrderItem, OrderPayment, ProductFileItem } from '../types'
 
 const FLOW = ['付定金', '沟通设定', '按章交稿', '付尾款'] as const
 const PAY_KIND: Record<string, string> = { deposit: '定金', balance: '尾款', full: '全款' }
+const ALL_STATUS_OPTIONS = [
+  { value: 'pending', label: '待支付' },
+  { value: 'deposit_paid', label: '已付定金' },
+  { value: 'awaiting_balance', label: '待付尾款' },
+  { value: 'paid', label: '已支付' },
+  { value: 'completed', label: '已完成' },
+  { value: 'failed', label: '支付失败' },
+  { value: 'cancelled', label: '已取消' },
+] as const
 
 export function yuan(n: number) {
   const v = Math.round(Number(n) * 100) / 100
@@ -44,6 +53,7 @@ type Props = {
   recalling?: boolean
   replenishing?: boolean
   savingDelivery?: boolean
+  updatingStatus?: boolean
   deleting?: boolean
   hideChatLink?: boolean
   onCopy: (text: string, ok?: string) => void
@@ -53,6 +63,7 @@ type Props = {
   onSavePayload?: (payload: string, target?: { productId: number; tierId?: number | null }) => Promise<boolean> | boolean
   onRecallDelivery?: () => void
   onReplenish?: () => void
+  onUpdateStatus?: (status: string, opts?: { deliver?: boolean; label?: string }) => Promise<void> | void
   onDeleteOrder?: () => void
 }
 
@@ -62,6 +73,7 @@ export function AdminOrderDetail({
   recalling,
   replenishing,
   savingDelivery,
+  updatingStatus,
   deleting,
   hideChatLink,
   onCopy,
@@ -71,6 +83,7 @@ export function AdminOrderDetail({
   onSavePayload,
   onRecallDelivery,
   onReplenish,
+  onUpdateStatus,
   onDeleteOrder,
 }: Props) {
   const commission = isCommissionOrder(order)
@@ -81,11 +94,13 @@ export function AdminOrderDetail({
   const [editingDelivery, setEditingDelivery] = useState(false)
   const [editingIdx, setEditingIdx] = useState(0)
   const [draftPayload, setDraftPayload] = useState('')
+  const [nextStatus, setNextStatus] = useState(order.status)
 
   useEffect(() => {
     setEditingDelivery(false)
     setEditingIdx(0)
-  }, [order.id])
+    setNextStatus(order.status)
+  }, [order.id, order.status])
 
   function startEditPayload(idx: number) {
     const target = order.items[idx]
@@ -427,6 +442,78 @@ export function AdminOrderDetail({
           </div>
         ) : null}
       </Section>
+
+      {onUpdateStatus ? (
+        <Section title="人工补单与状态控制">
+          <div className="mt-3 grid gap-2.5">
+            {!commission && ['pending', 'failed', 'cancelled'].includes(order.status) ? (
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => onUpdateStatus('completed', { deliver: true, label: '人工补单并自动发货' })}
+                className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-teal px-4 text-[0.84rem] font-bold text-white transition hover:bg-teal-deep disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
+                {updatingStatus ? '处理中…' : '人工补单并自动发货（标记已完成）'}
+              </button>
+            ) : null}
+
+            {commission && ['pending', 'failed', 'cancelled'].includes(order.status) ? (
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => onUpdateStatus('deposit_paid', { deliver: true, label: '人工确认定金到账' })}
+                className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-teal px-4 text-[0.84rem] font-bold text-white transition hover:bg-teal-deep disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
+                {updatingStatus ? '处理中…' : '人工补单：确认定金已付'}
+              </button>
+            ) : null}
+
+            {commission && (order.status === 'deposit_paid' || order.status === 'awaiting_balance') ? (
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => onUpdateStatus('completed', { deliver: true, label: '人工确认尾款完成并解锁' })}
+                className="inline-flex h-[40px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-teal px-4 text-[0.84rem] font-bold text-white transition hover:bg-teal-deep disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
+                {updatingStatus ? '处理中…' : '人工确认尾款到账（解锁完成）'}
+              </button>
+            ) : null}
+
+            <div className="flex items-center gap-2">
+              <select
+                value={nextStatus}
+                disabled={updatingStatus}
+                onChange={(e) => setNextStatus(e.target.value)}
+                aria-label="选择目标订单状态"
+                className="h-[38px] min-w-0 flex-1 rounded-[10px] border border-[var(--line-strong)] bg-white px-3 text-[0.82rem] font-semibold text-ink outline-none focus:border-teal"
+              >
+                {ALL_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}（{opt.value}）
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={updatingStatus || nextStatus === order.status}
+                onClick={() =>
+                  onUpdateStatus(nextStatus, {
+                    deliver: nextStatus === 'completed' || nextStatus === 'paid',
+                    label: `直接修改状态为「${ALL_STATUS_OPTIONS.find((x) => x.value === nextStatus)?.label || nextStatus}」`,
+                  })
+                }
+                className="inline-flex h-[38px] shrink-0 items-center gap-1.5 rounded-[10px] border border-[var(--line-strong)] bg-white px-3.5 text-[0.82rem] font-bold text-ink transition hover:border-teal hover:text-teal disabled:opacity-45"
+              >
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+                修改状态
+              </button>
+            </div>
+          </div>
+        </Section>
+      ) : null}
 
       <div className="mt-7 flex flex-wrap gap-2">
         {canReplenish ? (

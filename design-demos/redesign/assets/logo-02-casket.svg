@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" rx="22" fill="#FAF8F3"/>
+  <rect x="8" y="8" width="104" height="104" rx="18" stroke="#B89454" stroke-width="1.8" stroke-opacity="0.55"/>
+  <rect x="13" y="13" width="94" height="94" rx="14" stroke="#2B5F56" stroke-width="1" stroke-dasharray="4 3" stroke-opacity="0.4"/>
+  <!-- Luminous Open Scroll / Book Pages Rising from Casket -->
+  <path d="M28 54 V33 C40 29, 52 32, 60 38 C68 32, 80 29, 92 33 V54 Z" fill="#FFFDF9" stroke="#1C2421" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M60 38 V54" stroke="#B89454" stroke-width="2"/>
+  <path d="M36 40 C43 38.5, 49 40, 54 43 M36 46 C43 44.5, 49 46, 54 48.5" stroke="#2B5F56" stroke-width="2" stroke-linecap="round"/>
+  <path d="M84 40 C77 38.5, 71 40, 66 43 M84 46 C77 44.5, 71 46, 66 48.5" stroke="#2B5F56" stroke-width="2" stroke-linecap="round"/>
+  <!-- Carved Celadon Book Casket Body (雕花书匣) -->
+  <path d="M20 52 H100 L95 86 C94.5 89, 92 91, 89 91 H31 C28 91, 25.5 89, 25 86 L20 52 Z" fill="#2B5F56" stroke="#1C2421" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- Casket Rim & Fretwork Inlay -->
+  <rect x="18" y="49" width="84" height="7" rx="2.5" fill="#1B423B" stroke="#B89454" stroke-width="1.8"/>
+  <path d="M31 64 H44 V78 H31 Z M76 64 H89 V78 H76 Z" stroke="#B89454" stroke-width="1.5" stroke-opacity="0.65"/>
+  <!-- Antique Gold Ruyi Lock Clasp -->
+  <path d="M51 54 H69 V66 C69 70, 65 73, 60 73 C55 73, 51 70, 51 66 V54 Z" fill="#D4AF6A" stroke="#1C2421" stroke-width="2.2"/>
+  <circle cx="60" cy="63" r="2.6" fill="#1C2421"/>
+  <!-- Cinnabar Silk Bookmark Tassel (朱砂流苏) -->
+  <path d="M60 73 V83" stroke="#B63B2E" stroke-width="2.8" stroke-linecap="round"/>
+  <circle cx="60" cy="84" r="3.2" fill="#B63B2E"/>
+  <path d="M57 87 L55 99 M60 87 V101 M63 87 L65 99" stroke="#B63B2E" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

@@ -12,6 +12,7 @@ from ..models import Category, Product, ProductFile, ProductTier, User
 from ..schemas import AssetUploadOut, CoverUploadOut, MessageOut, ProductFileOut, ProductIn, ProductOut, ProductTierIn
 from ..services.commission import SALE_COMMISSION, normalize_sale_mode, split_price
 from ..services.delivery import random_id
+from ..services.fulfillment import delete_stored_if_unreferenced
 from ..services.files import (
     delete_stored,
     image_media_type,
@@ -148,14 +149,17 @@ def _sync_product_tiers(db: Session, product: Product, tiers_in: Optional[List[P
             )
             db.add(tier)
             product.tiers.append(tier)
+    orphan_paths: List[str] = []
     for old in list(product.tiers or []):
         if old.id is not None and old.id not in kept_ids:
             for f in [pf for pf in list(product.files or []) if getattr(pf, "tier_id", None) == old.id]:
-                delete_stored(f.file_path)
+                orphan_paths.append(f.file_path)
                 product.files.remove(f)
                 db.delete(f)
             product.tiers.remove(old)
             db.delete(old)
+    # 已售订单仍可能引用这些文件，只有无人引用时才删除磁盘文件
+    delete_stored_if_unreferenced(db, orphan_paths)
 
 
 @router.get("", response_model=List[ProductOut])
@@ -290,10 +294,11 @@ def delete_product_file_item(
     row = next((f for f in product.files if f.id == file_id), None)
     if not row:
         raise HTTPException(status_code=404, detail="文件不存在")
-    delete_stored(row.file_path)
+    old_paths = [row.file_path, product.file_path]
     product.files.remove(row)
     db.delete(row)
     _sync_legacy_file(product)
+    delete_stored_if_unreferenced(db, old_paths)
     db.commit()
     return MessageOut(message="已删除商品文件")
 
@@ -342,12 +347,13 @@ def delete_product_file(
     db: Session = Depends(get_db),
 ):
     product = _get_product(db, product_id)
+    old_paths = [row.file_path for row in (product.files or [])] + [product.file_path]
     for row in list(product.files or []):
-        delete_stored(row.file_path)
+        product.files.remove(row)
         db.delete(row)
-    delete_stored(product.file_path)
     product.file_path = None
     product.file_name = None
+    delete_stored_if_unreferenced(db, old_paths)
     db.commit()
     return MessageOut(message="已删除商品文件")
 
@@ -405,9 +411,8 @@ def delete_product(
 ):
     product = _get_product(db, product_id)
     delete_stored(product.cover_image)
-    for row in list(product.files or []):
-        delete_stored(row.file_path)
-    delete_stored(product.file_path)
+    old_paths = [row.file_path for row in (product.files or [])] + [product.file_path]
     db.delete(product)
+    delete_stored_if_unreferenced(db, old_paths)
     db.commit()
     return MessageOut(message="已删除")

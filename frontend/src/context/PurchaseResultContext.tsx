@@ -33,7 +33,7 @@ function PurchaseResultModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex h-[100dvh] w-screen items-center justify-center bg-[rgba(20,32,28,0.55)] p-5"
+      className="fixed inset-0 z-[90] flex h-screen w-screen items-center justify-center bg-[rgba(20,32,28,0.55)] p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="purchase-result-title"

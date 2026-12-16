@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   BookOpen,
@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   List,
   Lock,
+  Mail,
   MessageSquare,
   MoreHorizontal,
   Play,
@@ -17,14 +18,18 @@ import {
   ShoppingBag,
 } from 'lucide-react'
 import { ApiError, api } from '../lib/api'
+import { getGuestEmail, setGuestEmail } from '../lib/guestEmail'
 import {
   boughtLabel,
   hueOf,
   isReading,
   lastReadLabel,
+  loadCachedShelf,
   loadLocal,
+  mergeGuestProgress,
   readLabel,
   readerApi,
+  saveCachedShelf,
   saveLocal,
   wordsLabel,
   type ShelfBook,
@@ -68,27 +73,54 @@ export function ShelfPage() {
   const [sort, setSort] = useState<Sort>('recent')
   const [view, setView] = useState<View>(() => loadLocal<{ v: View }>('lx-shelf-view', { v: 'grid' }).v)
   const [menuId, setMenuId] = useState<string | null>(null)
+  const [guestEmail, setGuestEmailState] = useState<string>(() => getGuestEmail())
+  const [emailDraft, setEmailDraft] = useState<string>(() => getGuestEmail())
+  const [editingEmail, setEditingEmail] = useState(false)
   const brand = publicSettings?.name || '领匣'
+
+  const loadShelf = useCallback(
+    async (targetEmail: string, isLoggedIn: boolean, scopeKey: string) => {
+      if (!isLoggedIn && !targetEmail) {
+        setBooks([])
+        setBusy(false)
+        return
+      }
+      const cached = loadCachedShelf(scopeKey)
+      if (cached.length) {
+        setBooks(isLoggedIn ? cached : mergeGuestProgress(cached))
+      }
+      setBusy(!cached.length)
+      try {
+        const list = await readerApi.shelf(isLoggedIn ? undefined : targetEmail)
+        const finalList = isLoggedIn ? list : mergeGuestProgress(list)
+        setBooks(finalList)
+        saveCachedShelf(scopeKey, finalList)
+      } catch (e) {
+        showToast(e instanceof ApiError ? e.message : '书架加载失败')
+      } finally {
+        setBusy(false)
+      }
+    },
+    [showToast],
+  )
 
   useEffect(() => {
     if (authLoading) return
-    if (!user) {
-      setBooks([])
-      setBusy(false)
-      openAuth('login')
+    const scopeKey = user ? `u:${user.id}` : guestEmail ? `g:${guestEmail.toLowerCase()}` : ''
+    void loadShelf(guestEmail, !!user, scopeKey)
+  }, [user, authLoading, guestEmail, loadShelf])
+
+  function onSyncGuestEmail(e: FormEvent) {
+    e.preventDefault()
+    const clean = emailDraft.trim()
+    if (!clean) {
+      showToast('请输入购书时填写的邮箱')
       return
     }
-    let alive = true
-    setBusy(true)
-    readerApi
-      .shelf()
-      .then((list) => alive && setBooks(list))
-      .catch((e) => alive && showToast(e instanceof ApiError ? e.message : '书架加载失败'))
-      .finally(() => alive && setBusy(false))
-    return () => {
-      alive = false
-    }
-  }, [user, authLoading, openAuth, showToast])
+    setGuestEmail(clean)
+    setGuestEmailState(clean)
+    setEditingEmail(false)
+  }
 
   useEffect(() => {
     saveLocal('lx-shelf-view', { v: view })
@@ -253,7 +285,7 @@ export function ShelfPage() {
     )
   }
 
-  if (authLoading || (user && busy && !books.length)) {
+  if (authLoading || (busy && !books.length)) {
     return (
       <main className="sf-page">
         <div className="wrap py-20 text-center text-ink-mute">加载中…</div>
@@ -261,27 +293,63 @@ export function ShelfPage() {
     )
   }
 
-  if (!user) {
+  if (!user && (!guestEmail || editingEmail)) {
     return (
       <main className="sf-page">
         <div className="wrap">
+          <header className="sf-head">
+            <div>
+              <h1>我的书架</h1>
+              <p className="sf-lead">无需登录，通过购书邮箱同步已购作品，阅读进度与书签自动缓存在本机浏览器</p>
+            </div>
+            <Link to="/" className="sf-ghost">
+              <ShoppingBag width={15} height={15} strokeWidth={1.8} />
+              去商城选书
+            </Link>
+          </header>
+
           <div className="sf-empty">
             <div className="e-ico">
               <BookOpen width={24} height={24} strokeWidth={1.8} />
             </div>
-            <h2>登录后查看我的书架</h2>
+            <h2>{guestEmail ? '切换购书邮箱' : '输入购书邮箱打开书架'}</h2>
             <p>
-              你购买过的文本与专属约稿，支付成功后会自动上架到这里。
+              访客购买过的文本与完结作品，输入购书邮箱即可同步到本机书架直接在线阅读。
               <br />
-              游客只能在订单页下载文件。
+              阅读进度与书签会保存在当前浏览器缓存中。
             </p>
-            <button
-              type="button"
-              className="sf-teal-btn lg"
-              onClick={() => openAuth('login')}
+            <form
+              onSubmit={onSyncGuestEmail}
+              className="mx-auto mt-5 flex max-w-[440px] gap-2.5 max-[640px]:flex-col"
             >
-              登录
-            </button>
+              <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--line-strong)] bg-white px-3.5 text-left focus-within:border-teal">
+                <Mail width={15} height={15} className="shrink-0 text-ink-mute" />
+                <input
+                  type="email"
+                  value={emailDraft}
+                  onChange={(e) => setEmailDraft(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  className="min-w-0 flex-1 border-0 bg-transparent text-[0.9rem] text-ink outline-none"
+                />
+              </label>
+              <button type="submit" className="sf-teal-btn lg shrink-0">
+                同步书架
+              </button>
+            </form>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-[0.82rem] text-ink-mute">
+              {guestEmail && editingEmail ? (
+                <button type="button" className="lnk" onClick={() => setEditingEmail(false)}>
+                  返回当前书架
+                </button>
+              ) : null}
+              <span>
+                已有账号？
+                <button type="button" className="lnk ml-1" onClick={() => openAuth('login')}>
+                  登录同步多设备
+                </button>
+              </span>
+            </div>
           </div>
         </div>
       </main>
@@ -302,6 +370,28 @@ export function ShelfPage() {
                 共 <b>{books.length}</b> 本 · <b>{lead.reading}</b> 本在读 · <b>{lead.locked}</b> 本待付尾款 ·{' '}
                 <b>{lead.making}</b> 本创作中
               </p>
+              {!user && guestEmail ? (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.76rem] text-ink-mute">
+                  <span>本机缓存模式 · {guestEmail}</span>
+                  <button
+                    type="button"
+                    className="font-semibold text-teal hover:underline"
+                    onClick={() => {
+                      setEmailDraft(guestEmail)
+                      setEditingEmail(true)
+                    }}
+                  >
+                    更换邮箱
+                  </button>
+                  <button
+                    type="button"
+                    className="font-semibold text-ink-soft hover:text-teal"
+                    onClick={() => openAuth('login')}
+                  >
+                    登录同步多设备
+                  </button>
+                </div>
+              ) : null}
             </div>
             <Link to="/" className="sf-ghost">
               <ShoppingBag width={15} height={15} strokeWidth={1.8} />

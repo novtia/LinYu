@@ -1,4 +1,5 @@
 import { api, getToken } from './api'
+import { getGuestEmail } from './guestEmail'
 import { fmtBeijingClock, fmtBeijingConv, fmtBeijingShort, isBeijingToday, isBeijingYesterday } from './time'
 
 /* ---------------------------------------------------------------- 类型 */
@@ -82,13 +83,22 @@ export interface SearchHit {
 
 /* ---------------------------------------------------------------- 接口 */
 
+function withGuestEmail(path: string, emailOverride?: string): string {
+  const email = (emailOverride ?? (!getToken() ? getGuestEmail() : '')).trim()
+  if (!email) return path
+  const sep = path.includes('?') ? '&' : '?'
+  return `${path}${sep}email=${encodeURIComponent(email)}`
+}
+
 export const readerApi = {
-  shelf: () => api.get<{ books: ShelfBook[] }>('/api/reader/shelf').then((r) => r.books),
-  book: (id: string) => api.get<BookInfo>(`/api/reader/books/${encodeURIComponent(id)}`),
-  chapter: (id: string, i: number) =>
-    api.get<ChapterData>(`/api/reader/books/${encodeURIComponent(id)}/chapters/${i}`),
-  search: (id: string, q: string) =>
-    api.get<SearchHit[]>(`/api/reader/books/${encodeURIComponent(id)}/search?q=${encodeURIComponent(q)}`),
+  shelf: (email?: string) =>
+    api.get<{ books: ShelfBook[] }>(withGuestEmail('/api/reader/shelf', email)).then((r) => r.books),
+  book: (id: string, email?: string) =>
+    api.get<BookInfo>(withGuestEmail(`/api/reader/books/${encodeURIComponent(id)}`, email)),
+  chapter: (id: string, i: number, email?: string) =>
+    api.get<ChapterData>(withGuestEmail(`/api/reader/books/${encodeURIComponent(id)}/chapters/${i}`, email)),
+  search: (id: string, q: string, email?: string) =>
+    api.get<SearchHit[]>(withGuestEmail(`/api/reader/books/${encodeURIComponent(id)}/search?q=${encodeURIComponent(q)}`, email)),
   saveProgress: (id: string, ch: number, pct: number) =>
     api.put<BookProgress>(`/api/reader/books/${encodeURIComponent(id)}/progress`, { ch, pct }),
   addBookmark: (id: string, ch: number, pct: number, text: string) =>
@@ -172,4 +182,104 @@ export function saveLocal(key: string, value: object) {
   } catch {
     /* ignore */
   }
+}
+
+/* ---------------------------------------------------------------- 访客浏览器缓存（书架 / 进度 / 书签） */
+
+const SHELF_CACHE_KEY = 'lx-shelf-cache-v1'
+const GUEST_PROG_PREFIX = 'lx-guest-prog:'
+const GUEST_MARKS_PREFIX = 'lx-guest-marks:'
+
+export interface GuestProgressRecord extends BookProgress {
+  ch_title?: string
+}
+
+export function loadCachedShelf(scopeKey: string): ShelfBook[] {
+  try {
+    const raw = localStorage.getItem(`${SHELF_CACHE_KEY}:${scopeKey}`)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as ShelfBook[]) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveCachedShelf(scopeKey: string, books: ShelfBook[]) {
+  try {
+    localStorage.setItem(`${SHELF_CACHE_KEY}:${scopeKey}`, JSON.stringify(books))
+  } catch {
+    /* ignore */
+  }
+}
+
+export function loadGuestProgress(fileId: string): GuestProgressRecord | null {
+  try {
+    const raw = localStorage.getItem(`${GUEST_PROG_PREFIX}${fileId}`)
+    if (!raw) return null
+    return JSON.parse(raw) as GuestProgressRecord
+  } catch {
+    return null
+  }
+}
+
+export function saveGuestProgress(
+  fileId: string,
+  ch: number,
+  pct: number,
+  totalChapters: number,
+  chTitle?: string,
+): GuestProgressRecord {
+  const total = Math.max(1, totalChapters)
+  const clampedCh = Math.max(0, Math.min(ch, total - 1))
+  const clampedPct = Math.max(0, Math.min(100, Math.round(pct)))
+  const overall = Math.min(100, Math.round(((clampedCh + clampedPct / 100) / total) * 100))
+  const rec: GuestProgressRecord = {
+    ch: clampedCh,
+    pct: clampedPct,
+    overall,
+    updated_at: new Date().toISOString(),
+    ch_title: chTitle || '',
+  }
+  try {
+    localStorage.setItem(`${GUEST_PROG_PREFIX}${fileId}`, JSON.stringify(rec))
+  } catch {
+    /* ignore */
+  }
+  return rec
+}
+
+export function loadGuestMarks(fileId: string): BookMark[] {
+  try {
+    const raw = localStorage.getItem(`${GUEST_MARKS_PREFIX}${fileId}`)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as BookMark[]) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveGuestMarks(fileId: string, marks: BookMark[]) {
+  try {
+    localStorage.setItem(`${GUEST_MARKS_PREFIX}${fileId}`, JSON.stringify(marks))
+  } catch {
+    /* ignore */
+  }
+}
+
+export function mergeGuestProgress(books: ShelfBook[]): ShelfBook[] {
+  return books.map((b) => {
+    if (b.state !== 'ready') return b
+    const local = loadGuestProgress(b.id)
+    if (!local) return b
+    return {
+      ...b,
+      started: true,
+      ch: local.ch,
+      pct: local.overall,
+      ch_title: local.ch_title || b.ch_title,
+      last_at: local.updated_at || b.last_at,
+    }
+  })
 }

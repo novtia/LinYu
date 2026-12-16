@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Inbox, Mail, PenLine, Trash2 } from 'lucide-react'
 import { ApiError, api } from '../lib/api'
+import { useIsMobile } from '../lib/useIsMobile'
+import { OrdersListMobile } from './mobile/OrdersListMobile'
 import { getGuestEmail, orderPath, setGuestEmail } from '../lib/guestEmail'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -27,6 +29,7 @@ import type { Order } from '../types'
 export function OrdersListPage() {
   const { user, loading, openAuth } = useAuth()
   const { showToast } = useToast()
+  const isMobile = useIsMobile()
   const [orders, setOrders] = useState<Order[]>([])
   const [busy, setBusy] = useState(true)
   const [email, setEmail] = useState(getGuestEmail())
@@ -122,6 +125,30 @@ export function OrdersListPage() {
       <main className="pb-[90px] pt-8 md:pt-10">
         <div className="wrap-orders py-20 text-center text-ink-mute">加载中…</div>
       </main>
+    )
+  }
+
+  if (isMobile) {
+    return (
+      <OrdersListMobile
+        user={user}
+        isGuest={isGuest}
+        showLookup={showLookup}
+        searched={searched}
+        email={email}
+        setEmail={setEmail}
+        onSearchEmail={(e) => void searchByEmail(e)}
+        onResetSearch={() => setSearched(false)}
+        onOpenAuth={() => openAuth('login')}
+        counts={counts}
+        filter={filter}
+        setFilter={setFilter}
+        busy={busy}
+        orders={orders}
+        visible={visible}
+        deletingId={deletingId}
+        onDeleteOrder={(oid) => void deleteOrder(oid)}
+      />
     )
   }
 
@@ -300,9 +327,9 @@ function OrderTicket({
       }`}
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className="flex items-center justify-between gap-3 px-[22px] pt-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="font-[family-name:var(--font-mono)] text-[0.78rem] tracking-[-0.01em] text-ink-mute">{order.id}</span>
+      <div className="flex items-center justify-between gap-2 px-[22px] pt-4 max-[640px]:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-[family-name:var(--font-mono)] text-[0.78rem] tracking-[-0.01em] text-ink-mute max-[640px]:text-[0.72rem]">{order.id}</span>
           {commission ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[rgba(15,110,92,.1)] px-2 py-0.5 text-[0.68rem] font-bold text-teal">
               <PenLine className="h-[11px] w-[11px]" strokeWidth={2} />
@@ -313,7 +340,7 @@ function OrderTicket({
         <span className="shrink-0 font-[family-name:var(--font-mono)] text-[0.72rem] text-ink-mute">{fmtListTime(order.created_at)}</span>
       </div>
 
-      <div className="flex min-w-0 items-center gap-4 px-[22px] pt-3.5 pb-[17px] max-[760px]:pb-3.5">
+      <div className="flex min-w-0 items-center gap-4 px-[22px] pt-3.5 pb-[17px] max-[760px]:pb-3.5 max-[640px]:gap-3 max-[640px]:px-4">
         <div className="flex shrink-0">
           {covers.map((c) => (
             <i key={`${c.tone}-${c.glyph}`} className={`order-cover ${c.tone}`}>
@@ -329,7 +356,7 @@ function OrderTicket({
 
       <div className="order-ticket-tear" />
 
-      <div className="flex items-center justify-between gap-3.5 px-[22px] pt-3.5 pb-[15px]">
+      <div className="flex items-center justify-between gap-3 px-[22px] pt-3.5 pb-[15px] max-[640px]:px-4">
         <div className="flex min-w-0 items-center gap-3.5">
           <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[0.8rem] font-semibold ${ticketToneClass(order.status)}`}>
             <i className="h-[7px] w-[7px] shrink-0 rounded-full" />
@@ -360,7 +387,7 @@ function OrderTicket({
               {deleting ? '删除中' : '删除'}
             </button>
           ) : null}
-          <b className="font-[family-name:var(--font-display)] text-[1.28rem] font-extrabold tracking-[-0.035em]">{formatMoney(order.total)}</b>
+          <b className="font-[family-name:var(--font-mono)] text-[1.15rem] font-bold tracking-[-0.02em] max-[640px]:text-[1rem]">{formatMoney(order.total)}</b>
           <ChevronRight className="h-[17px] w-[17px] text-ink-mute transition group-hover:translate-x-[3px] group-hover:text-teal" strokeWidth={1.8} />
         </div>
       </div>

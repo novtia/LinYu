@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Download, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { Download, RefreshCw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { ApiError, api } from '../../lib/api'
 import { useToast } from '../../context/ToastContext'
 import { isCommissionOrder, itemFiles, orderTitle } from '../../lib/orderDisplay'
@@ -194,10 +194,12 @@ export function OrdersPage({
   const [uploading, setUploading] = useState(false)
   const [recalling, setRecalling] = useState(false)
   const [replenishing, setReplenishing] = useState(false)
+  const [updatingStatus, setUpdatingStatus] = useState(false)
   const [savingDelivery, setSavingDelivery] = useState(false)
   const [deletingId, setDeletingId] = useState('')
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [batchDeleting, setBatchDeleting] = useState(false)
+  const [syncingAll, setSyncingAll] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const uploadTargetRef = useRef<{ productId: number; tierId?: number | null } | undefined>(undefined)
 
@@ -398,6 +400,26 @@ export function OrdersPage({
     }
   }
 
+  async function handleUpdateStatus(status: string, opts?: { deliver?: boolean; label?: string }) {
+    if (!id) return
+    const desc = opts?.label || `修改订单状态为 ${status}`
+    if (!window.confirm(`确定对订单「${id}」执行：${desc}？`)) return
+    setUpdatingStatus(true)
+    try {
+      const o = await api.put<Order>(`/api/orders/${encodeURIComponent(id)}/status`, {
+        status,
+        deliver: opts?.deliver ?? true,
+      })
+      setDetail(o)
+      setOrders((prev) => prev.map((x) => (x.id === o.id ? o : x)))
+      showToast('订单状态已更新')
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : '更新状态失败')
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
+
   async function handleReplenish() {
     if (!id) return
     if (!window.confirm('将把商品里当前已上传的文件补发到这个订单，买家刷新后即可下载。确定补货？')) return
@@ -451,6 +473,31 @@ export function OrdersPage({
       showToast(e instanceof ApiError ? e.message : '删除订单失败')
     } finally {
       setDeletingId('')
+    }
+  }
+
+  async function handleSyncAllDeliveries() {
+    if (
+      !window.confirm(
+        '将把所有「已完成」的成品订单的发货文件和发货文案更新为商品当前的最新数据：\n\n' +
+          '· 商品里已删除的旧文件会从订单移除，新文件会补上\n' +
+          '· 订单发货文案会被商品当前文案覆盖\n' +
+          '· 你在订单详情里单独上传的文件会保留\n' +
+          '· 约稿订单、商品已删除或商品当前为空的不会动\n\n确定执行？',
+      )
+    )
+      return
+    setSyncingAll(true)
+    try {
+      const res = await api.post<{ message: string }>('/api/orders/sync-latest-deliveries')
+      await loadOrders()
+      if (id) await reloadDetail().catch(() => undefined)
+      onOrdersChanged?.()
+      showToast(res?.message || '已同步')
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : '同步失败')
+    } finally {
+      setSyncingAll(false)
     }
   }
 
@@ -572,6 +619,16 @@ export function OrdersPage({
               {batchDeleting ? '删除中…' : `删除所选 (${selectedVisibleCount})`}
             </button>
           ) : null}
+          <button
+            type="button"
+            className="ghost-btn"
+            disabled={syncingAll}
+            title="把所有已完成订单的发货文件更新为商品当前的最新数据"
+            onClick={() => void handleSyncAllDeliveries()}
+          >
+            <RefreshCw className={`h-3.5 w-3.5${syncingAll ? ' animate-spin' : ''}`} strokeWidth={1.8} />
+            {syncingAll ? '同步中…' : '同步最新发货'}
+          </button>
           <button
             type="button"
             className="ghost-btn"
@@ -731,6 +788,7 @@ export function OrdersPage({
               recalling={recalling}
               replenishing={replenishing}
               savingDelivery={savingDelivery}
+              updatingStatus={updatingStatus}
               deleting={deletingId === active.id}
               onCopy={copyText}
               onUploadClick={(target) => {
@@ -748,6 +806,7 @@ export function OrdersPage({
               onSavePayload={handleSavePayload}
               onRecallDelivery={handleRecallDelivery}
               onReplenish={handleReplenish}
+              onUpdateStatus={handleUpdateStatus}
               onDeleteOrder={() => void handleDeleteOrder(active.id)}
             />
           </aside>

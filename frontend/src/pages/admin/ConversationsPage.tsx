@@ -57,6 +57,7 @@ export function ConversationsPage() {
   const [order, setOrder] = useState<Order | null>(null)
   const [uploading, setUploading] = useState(false)
   const [recalling, setRecalling] = useState(false)
+  const [updatingStatus, setUpdatingStatus] = useState(false)
   const [deletingOrder, setDeletingOrder] = useState(false)
   const [visible, setVisible] = useState(typeof document === 'undefined' ? true : document.visibilityState === 'visible')
   const fileRef = useRef<HTMLInputElement>(null)
@@ -217,6 +218,26 @@ export function ConversationsPage() {
       showToast(e instanceof ApiError ? e.message : '撤回失败')
     } finally {
       setRecalling(false)
+    }
+  }
+
+  async function handleUpdateStatus(status: string, opts?: { deliver?: boolean; label?: string }) {
+    if (!order) return
+    const desc = opts?.label || `修改订单状态为 ${status}`
+    if (!window.confirm(`确定对订单「${order.id}」执行：${desc}？`)) return
+    setUpdatingStatus(true)
+    try {
+      const next = await api.put<Order>(`/api/orders/${encodeURIComponent(order.id)}/status`, {
+        status,
+        deliver: opts?.deliver ?? true,
+      })
+      setOrder(next)
+      setThreads((prev) => prev.map((t) => (t.order_id === next.id ? { ...t, order_status: next.status } : t)))
+      showToast('订单状态已更新')
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : '更新状态失败')
+    } finally {
+      setUpdatingStatus(false)
     }
   }
 
@@ -469,6 +490,7 @@ export function ConversationsPage() {
                     order={order}
                     uploading={uploading}
                     recalling={recalling}
+                    updatingStatus={updatingStatus}
                     deleting={deletingOrder}
                     hideChatLink
                     onCopy={copyText}
@@ -482,6 +504,7 @@ export function ConversationsPage() {
                     }}
                     onDelete={handleDelete}
                     onRecallDelivery={handleRecallDelivery}
+                    onUpdateStatus={handleUpdateStatus}
                     onDeleteOrder={() => void handleDeleteOrder()}
                   />
                 </div>

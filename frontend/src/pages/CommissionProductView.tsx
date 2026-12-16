@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Check, Mail, MessageSquare, PenLine } from 'lucide-react'
 import { ApiError, api } from '../lib/api'
 import { setGuestEmail } from '../lib/guestEmail'
+import { useIsMobile } from '../lib/useIsMobile'
 import { useAuth } from '../context/AuthContext'
+import { useAuthorChat } from '../context/AuthorChatContext'
 import { usePurchaseResult } from '../context/PurchaseResultContext'
 import { useToast } from '../context/ToastContext'
-import { CommissionChat } from '../components/CommissionChat'
 import { MarkdownContent } from '../components/MarkdownContent'
+import { CommissionMobile } from './mobile/CommissionMobile'
 import { PageBreadcrumb } from '../components/PageBreadcrumb'
 import { PaymentMethodPicker } from '../components/PaymentMethodPicker'
 import { resolveCheckoutResult } from '../lib/checkout'
@@ -25,7 +27,7 @@ import {
   splitPrice,
 } from '../lib/commission'
 import { coverGlyph, formatMoney, splitMoney } from '../lib/orderDisplay'
-import type { CheckoutResult, CommissionThread, Product, ProductTier, PublicPaymentMethod } from '../types'
+import type { CheckoutResult, Product, ProductTier, PublicPaymentMethod } from '../types'
 
 const FLOW = [
   { n: '1', title: '沟通设定', desc: '人设、尺度、禁触先聊清楚，不定稿不收费' },
@@ -59,14 +61,12 @@ function relatedOf(all: Product[], current: Product, n = 3) {
 
 export function CommissionProductView({ product }: { product: Product }) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [pane, setPane] = useState<'brief' | 'talk'>(searchParams.get('pane') === 'talk' ? 'talk' : 'brief')
   const [words, setWords] = useState(DEFAULT_WORDS)
   const [wordsOk, setWordsOk] = useState(true)
   const [payment, setPayment] = useState<PublicPaymentMethod | null>(null)
   const [paymentRequired, setPaymentRequired] = useState(false)
   const [buying, setBuying] = useState(false)
   const [checkoutEmail, setCheckoutEmail] = useState('')
-  const [thread, setThread] = useState<CommissionThread | null>(null)
   const [catalog, setCatalog] = useState<Product[]>([])
   const tiers = useMemo(() => product.tiers || [], [product.tiers])
   const [selectedTierId, setSelectedTierId] = useState<number | null>(() => {
@@ -79,10 +79,11 @@ export function CommissionProductView({ product }: { product: Product }) {
     [tiers, selectedTierId],
   )
   const unitRate = selectedTier ? selectedTier.price : product.price
-  const talkRef = useRef<HTMLDivElement>(null)
   const { user, loading: authLoading, publicSettings, refreshMe, openAuth } = useAuth()
+  const { openAuthorChat } = useAuthorChat()
   const { showToast } = useToast()
   const { showPurchaseResult } = usePurchaseResult()
+  const isMobile = useIsMobile()
   const debugMode = !!publicSettings?.debugMode
   const needEmail = !authLoading && !user?.email
   const brand = publicSettings?.name || '领匣'
@@ -95,8 +96,17 @@ export function CommissionProductView({ product }: { product: Product }) {
   }, [])
 
   useEffect(() => {
-    if (searchParams.get('pane') === 'talk') setPane('talk')
-  }, [searchParams])
+    if (searchParams.get('pane') !== 'talk') return
+    openAuthorChat({ productId: product.id })
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev)
+        params.delete('pane')
+        return params
+      },
+      { replace: true },
+    )
+  }, [searchParams, setSearchParams, openAuthorChat, product.id])
 
   useEffect(() => {
     api
@@ -104,22 +114,6 @@ export function CommissionProductView({ product }: { product: Product }) {
       .then(setCatalog)
       .catch(() => setCatalog([]))
   }, [])
-
-  useEffect(() => {
-    if (!user || pane !== 'talk') return
-    let alive = true
-    api
-      .get<CommissionThread>(`/api/commission/threads/mine/product/${product.id}`)
-      .then((t) => {
-        if (alive) setThread(t)
-      })
-      .catch((e) => {
-        if (alive) showToast(e instanceof ApiError ? e.message : '无法打开对话')
-      })
-    return () => {
-      alive = false
-    }
-  }, [user, pane, product.id, showToast])
 
   const quote = useMemo(() => {
     const total = commissionTotal(unitRate, words)
@@ -129,31 +123,9 @@ export function CommissionProductView({ product }: { product: Product }) {
   const related = useMemo(() => relatedOf(catalog, product), [catalog, product])
   const payHint = payment ? payHintOf(payment) : ''
 
-  function setPaneAndUrl(next: 'brief' | 'talk') {
-    setPane(next)
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (next === 'talk') params.set('pane', 'talk')
-        else params.delete('pane')
-        return params
-      },
-      { replace: true },
-    )
-  }
-
   function openTalk() {
-    setPaneAndUrl('talk')
-    if (!user) {
-      openAuth('login')
-      showToast('登录后即可与作者沟通')
-    }
+    openAuthorChat({ productId: product.id })
   }
-
-  useEffect(() => {
-    if (pane !== 'talk') return
-    talkRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [pane])
 
   function applyWords(next: number, ok: boolean) {
     setWords(next)
@@ -230,6 +202,37 @@ export function CommissionProductView({ product }: { product: Product }) {
       : wordsOk
         ? `支付定金 ${formatMoney(quote.deposit)}`
         : `至少 ${MIN_WORDS.toLocaleString('zh-CN')} 字起约`
+
+  if (isMobile) {
+    return (
+      <CommissionMobile
+        product={product}
+        serial={serial}
+        tiers={tiers}
+        selectedTier={selectedTier}
+        onSelectTier={setSelectedTierId}
+        unitRate={unitRate}
+        words={words}
+        wordsOk={wordsOk}
+        onApplyWords={applyWords}
+        quote={quote}
+        debugMode={debugMode}
+        payment={payment}
+        setPayment={setPayment}
+        setPaymentRequired={setPaymentRequired}
+        needEmail={needEmail}
+        checkoutEmail={checkoutEmail}
+        setCheckoutEmail={setCheckoutEmail}
+        buying={buying}
+        authLoading={authLoading}
+        ctaLabel={ctaLabel}
+        payHint={payHint}
+        onOpenTalk={openTalk}
+        onPayDeposit={() => void handlePayDeposit()}
+        related={related}
+      />
+    )
+  }
 
   return (
     <>
@@ -450,70 +453,38 @@ export function CommissionProductView({ product }: { product: Product }) {
           <div className="pd-below">
             <section className="min-w-0" style={{ animation: 'riseIn .5s var(--ease) .08s both' }}>
               <nav className="cm-tabs" aria-label="约稿内容">
-                <button type="button" className={pane === 'brief' ? 'on' : ''} onClick={() => setPaneAndUrl('brief')}>
+                <button type="button" className="on">
                   约稿说明
                 </button>
-                <button type="button" className={pane === 'talk' ? 'on' : ''} onClick={openTalk}>
-                  与作者沟通
+                <button type="button" onClick={openTalk}>
+                  联系作者咨询
                   <span className="cm-online" aria-hidden />
                 </button>
               </nav>
 
-              {pane === 'brief' ? (
-                <div>
-                  <div className="cm-brief-stats">
-                    <div>
-                      <small>计价</small>
-                      <b>{formatMoney(product.price)} / 千字</b>
-                    </div>
-                    <div>
-                      <small>起步</small>
-                      <b>{MIN_WORDS.toLocaleString('zh-CN')} 字</b>
-                    </div>
-                    <div>
-                      <small>交付</small>
-                      <b>定金后按章交稿</b>
-                    </div>
-                    <div>
-                      <small>解锁</small>
-                      <b>尾款后下载全文</b>
-                    </div>
+              <div>
+                <div className="cm-brief-stats">
+                  <div>
+                    <small>计价</small>
+                    <b>{formatMoney(product.price)} / 千字</b>
                   </div>
-                  <div className="pt-3.5">
-                    <MarkdownContent content={product.desc} />
+                  <div>
+                    <small>起步</small>
+                    <b>{MIN_WORDS.toLocaleString('zh-CN')} 字</b>
+                  </div>
+                  <div>
+                    <small>交付</small>
+                    <b>定金后按章交稿</b>
+                  </div>
+                  <div>
+                    <small>解锁</small>
+                    <b>尾款后下载全文</b>
                   </div>
                 </div>
-              ) : (
-                <div ref={talkRef} className="pt-[26px]">
-                  <div className="cm-talk-card">
-                    <CommissionChat
-                      threadId={thread?.id || null}
-                      viewer="user"
-                      active={pane === 'talk'}
-                      mineAvatar={user?.username.slice(0, 1) || '我'}
-                      peerAvatar="匣"
-                      placeholder="写人设、尺度、禁触…"
-                      className="h-[min(560px,70vh)]"
-                      deliveryLabel={product.name}
-                      header={
-                        <div className="cm-chat-head">
-                          <div className="c-av">匣</div>
-                          <div className="c-meta">
-                            <b>领匣作者</b>
-                            <small>本商品的沟通，与订单分开</small>
-                          </div>
-                          <div className="c-right">
-                            <span className="cm-st-online">
-                              <i />
-                              在线
-                            </span>
-                          </div>
-                        </div>
-                      }
-                    />
-                  </div>
+                <div className="pt-3.5">
+                  <MarkdownContent content={product.desc} />
                 </div>
-              )}
+              </div>
             </section>
 
             <aside className="pd-rail">

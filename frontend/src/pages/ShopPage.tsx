@@ -12,6 +12,8 @@ import {
   Zap,
 } from 'lucide-react'
 import { api } from '../lib/api'
+import { useIsMobile } from '../lib/useIsMobile'
+import { ShopMobile } from './mobile/ShopMobile'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
@@ -63,6 +65,7 @@ export function ShopPage() {
   const { showToast } = useToast()
   const { publicSettings } = useAuth()
   const { hash } = useLocation()
+  const isMobile = useIsMobile()
 
   useEffect(() => {
     let alive = true
@@ -115,6 +118,38 @@ export function ShopPage() {
     if (filter === 'commission') return products.filter(isCommissionProduct)
     return products.filter((p) => p.category_id === filter)
   }, [products, filter])
+
+  const featuredProduct = useMemo(
+    () => (filter === 'all' && featuredId != null && visible.length >= 3 ? visible.find((p) => p.id === featuredId) || null : null),
+    [filter, featuredId, visible],
+  )
+  const mobileGridProducts = useMemo(
+    () => (featuredProduct ? visible.filter((p) => p.id !== featuredProduct.id) : visible),
+    [visible, featuredProduct],
+  )
+
+  if (isMobile) {
+    return (
+      <ShopMobile
+        products={products}
+        categories={categories}
+        filter={filter}
+        setFilter={setFilter}
+        loaded={loaded}
+        commissionProduct={commissionProduct}
+        featuredProduct={featuredProduct}
+        gridProducts={mobileGridProducts}
+        counts={counts}
+        hasCommissionCategory={hasCommissionCategory}
+        notice={publicSettings?.notice}
+        brand={publicSettings?.name || '领匣'}
+        onAdd={(p) => {
+          addProduct(p)
+          showToast('已加入购物车：' + p.name)
+        }}
+      />
+    )
+  }
 
   return (
     <>

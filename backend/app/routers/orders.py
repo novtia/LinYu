@@ -6,6 +6,7 @@ from typing import List, Optional
 from urllib.parse import urljoin
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -51,6 +52,7 @@ from ..services.fulfillment import (
     remove_commission_file_rows,
     remove_order_delivery_file,
     replenish_order,
+    sync_all_orders_to_latest,
     update_order_delivery_payload,
 )
 from ..services.mail import is_valid_email
@@ -706,6 +708,19 @@ def batch_delete_orders(
     return MessageOut(message=f"已删除 {count} 笔订单")
 
 
+@router.post("/sync-latest-deliveries", response_model=MessageOut)
+def sync_latest_deliveries(
+    _: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    """一键把所有已完成的成品订单的发货文件和文案更新为商品当前数据。"""
+    result = sync_all_orders_to_latest(db)
+    return MessageOut(
+        message=f"已检查 {result['scanned']} 笔订单，更新 {result['updated']} 笔"
+        + (f"，清理无用文件 {result['cleaned']} 个" if result["cleaned"] else "")
+    )
+
+
 @router.get("/{order_id}", response_model=OrderOut)
 def get_order(
     order_id: str,
@@ -929,6 +944,113 @@ def recall_order_delivery(
         thread = db.query(CommissionThread).filter(CommissionThread.order_id == order.id).first()
         if thread:
             emit_recalls(db, thread, recalled)
+    return _order_out(order, include_payload=True, unlock_download=True)
+
+
+ALLOWED_ORDER_STATUSES = {
+    "pending",
+    "deposit_paid",
+    "awaiting_balance",
+    "paid",
+    "completed",
+    "failed",
+    "cancelled",
+}
+
+
+class AdminOrderStatusIn(BaseModel):
+    status: str
+    deliver: bool = True
+    trade_no: Optional[str] = None
+
+
+def _ensure_payment_paid(
+    db: Session,
+    order: Order,
+    *,
+    kind: str,
+    amount: float,
+    trade_no: str,
+    now: datetime,
+) -> None:
+    hit = next((p for p in (order.payments or []) if p.kind == kind and p.status == "paid"), None)
+    if hit:
+        return
+    pending = next((p for p in (order.payments or []) if p.kind == kind and p.status != "paid"), None)
+    if pending:
+        pending.status = "paid"
+        pending.paid_at = pending.paid_at or now
+        pending.trade_no = pending.trade_no or trade_no
+        return
+    db.add(
+        OrderPayment(
+            id="pay_" + random_id(length=10),
+            order_id=order.id,
+            kind=kind,
+            amount=amount,
+            status="paid",
+            channel_id=order.channel_id,
+            provider_code=order.provider_code or "manual",
+            method=order.payment_method or "manual",
+            trade_no=trade_no,
+            created_at=now,
+            paid_at=now,
+        )
+    )
+
+
+@router.put("/{order_id}/status", response_model=OrderOut)
+def admin_update_order_status(
+    order_id: str,
+    body: AdminOrderStatusIn,
+    _: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    """管理员人工补单或直接修改订单状态。"""
+    target = (body.status or "").strip()
+    if target not in ALLOWED_ORDER_STATUSES:
+        raise HTTPException(status_code=400, detail="不支持的订单状态")
+
+    order = _get_order_or_404(db, order_id)
+    now = datetime.utcnow()
+    manual_trade = (body.trade_no or "").strip() or f"MANUAL-{order.id[-6:]}"
+    commission = is_commission_mode(order.sale_mode)
+
+    if commission:
+        deposit_amt, balance_amt = split_price(order.total)
+        if target in ("deposit_paid", "awaiting_balance", "completed"):
+            _ensure_payment_paid(db, order, kind="deposit", amount=deposit_amt, trade_no=manual_trade, now=now)
+            if not order.paid_at:
+                order.paid_at = now
+            if not order.trade_no:
+                order.trade_no = manual_trade
+            thread = ensure_thread_for_order(db, order)
+            if target == "deposit_paid" and order.status == "pending":
+                notify_deposit_paid(db, thread, order)
+        if target == "completed":
+            _ensure_payment_paid(db, order, kind="balance", amount=balance_amt, trade_no=manual_trade, now=now)
+        order.status = target
+        db.commit()
+    else:
+        if target in ("paid", "completed"):
+            _ensure_payment_paid(db, order, kind="full", amount=order.total, trade_no=manual_trade, now=now)
+            if not order.paid_at:
+                order.paid_at = now
+            if not order.trade_no:
+                order.trade_no = manual_trade
+            if body.deliver:
+                fulfill_order(db, order, trade_no=manual_trade, force=True)
+                if target == "paid" and order.status != "paid":
+                    order.status = "paid"
+                    db.commit()
+            else:
+                order.status = target
+                db.commit()
+        else:
+            order.status = target
+            db.commit()
+
+    order = _get_order_or_404(db, order_id)
     return _order_out(order, include_payload=True, unlock_download=True)
 
 

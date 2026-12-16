@@ -4,13 +4,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..database import get_db
-from ..deps import get_current_user
+from ..deps import get_current_user, get_optional_user
 from ..models import Delivery, DeliveryFile, Order, Product, ReadingBookmark, ReadingProgress, User
 from ..services.commission import is_commission_mode, split_price
 from ..services.files import cover_public_url
@@ -139,11 +141,18 @@ def _book_title(delivery: Delivery, row: DeliveryFile, files: List[DeliveryFile]
     return base
 
 
-def _owner_orders(db: Session, user: User) -> List[Order]:
-    cond = [Order.user_id == user.id]
-    email = _normalize_email(user.email)
-    if email:
-        cond.append(Order.email == email)
+def _owner_orders(db: Session, user: Optional[User], email: Optional[str] = None) -> List[Order]:
+    cond = []
+    if user:
+        cond.append(Order.user_id == user.id)
+        u_email = _normalize_email(user.email)
+        if u_email:
+            cond.append(Order.email == u_email)
+    guest_email = _normalize_email(email)
+    if guest_email:
+        cond.append(Order.email == guest_email)
+    if not cond:
+        return []
     return (
         db.query(Order)
         .options(
@@ -156,9 +165,9 @@ def _owner_orders(db: Session, user: User) -> List[Order]:
     )
 
 
-def _read_gate(order: Order, user: User) -> None:
+def _read_gate(order: Order, user: Optional[User]) -> None:
     """是否已经可以在线阅读（管理员始终可以）。"""
-    if user.role == "admin":
+    if user and user.role == "admin":
         return
     if is_commission_mode(order.sale_mode):
         if order.status != "completed":
@@ -168,7 +177,7 @@ def _read_gate(order: Order, user: User) -> None:
         raise HTTPException(status_code=403, detail="订单未完成支付")
 
 
-def _resolve_book(db: Session, user: User, file_id: str):
+def _resolve_book(db: Session, user: Optional[User], file_id: str, email: Optional[str] = None):
     row = (
         db.query(DeliveryFile)
         .options(joinedload(DeliveryFile.delivery).selectinload(Delivery.files))
@@ -181,12 +190,19 @@ def _resolve_book(db: Session, user: User, file_id: str):
     order = db.query(Order).filter(Order.id == delivery.order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
-    if not _can_access_order(order, user, None):
-        raise HTTPException(status_code=403, detail="无权阅读这本书")
+    if not _can_access_order(order, user, email):
+        raise HTTPException(status_code=403, detail="无权阅读这本书，请确认购书邮箱或登录账号")
     _read_gate(order, user)
     if not is_readable(row.file_name):
         raise HTTPException(status_code=400, detail="该格式暂不支持在线阅读，请下载后阅读")
     return row, delivery, order
+
+
+def _file_download_url(file_id: str, user: Optional[User], email: Optional[str]) -> str:
+    base = f"/api/downloads/files/{file_id}"
+    if not user and email and email.strip():
+        return f"{base}?email={quote(email.strip())}"
+    return base
 
 
 def _parsed(row: DeliveryFile):
@@ -206,8 +222,12 @@ def _progress_out(p: Optional[ReadingProgress]) -> Optional[ProgressOut]:
 
 
 @router.get("/shelf", response_model=ShelfOut)
-def get_shelf(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    orders = _owner_orders(db, user)
+def get_shelf(
+    email: Optional[str] = Query(default=None),
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    orders = _owner_orders(db, user, email)
     product_ids = {it.product_id for o in orders for it in o.items}
     covers: Dict[int, Optional[str]] = {}
     if product_ids:
@@ -298,12 +318,12 @@ def get_shelf(user: User = Depends(get_current_user), db: Session = Depends(get_
                     state=state,
                     words=words,
                     chapters=chapters,
-                    download_url=f"/api/downloads/files/{row.id}",
+                    download_url=_file_download_url(row.id, user, email),
                     **base,
                 )
             )
 
-    if paths:
+    if paths and user:
         progress = {
             p.file_id: p
             for p in db.query(ReadingProgress)
@@ -331,8 +351,13 @@ def get_shelf(user: User = Depends(get_current_user), db: Session = Depends(get_
 
 
 @router.get("/books/{file_id}", response_model=BookOut)
-def get_book(file_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    row, delivery, order = _resolve_book(db, user, file_id)
+def get_book(
+    file_id: str,
+    email: Optional[str] = Query(default=None),
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    row, delivery, order = _resolve_book(db, user, file_id, email)
     book = _parsed(row)
     commission = is_commission_mode(order.sale_mode)
     product = db.query(Product).filter(Product.id == delivery.product_id).first()
@@ -340,12 +365,16 @@ def get_book(file_id: str, user: User = Depends(get_current_user), db: Session =
         db.query(ReadingProgress)
         .filter(ReadingProgress.user_id == user.id, ReadingProgress.file_id == file_id)
         .first()
+        if user
+        else None
     )
     marks = (
         db.query(ReadingBookmark)
         .filter(ReadingBookmark.user_id == user.id, ReadingBookmark.file_id == file_id)
         .order_by(ReadingBookmark.ch)
         .all()
+        if user
+        else []
     )
     return BookOut(
         id=row.id,
@@ -356,7 +385,7 @@ def get_book(file_id: str, user: User = Depends(get_current_user), db: Session =
         order_id=order.id,
         product_id=delivery.product_id,
         cover_url=cover_public_url(getattr(product, "cover_image", None)) if product else None,
-        download_url=f"/api/downloads/files/{row.id}",
+        download_url=_file_download_url(row.id, user, email),
         words=book.words,
         chapters=[ChapterItemOut(i=i, title=c.title, words=c.words) for i, c in enumerate(book.chapters)],
         progress=_progress_out(progress),
@@ -365,8 +394,14 @@ def get_book(file_id: str, user: User = Depends(get_current_user), db: Session =
 
 
 @router.get("/books/{file_id}/chapters/{index}", response_model=ChapterOut)
-def get_chapter(file_id: str, index: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    row, _delivery, _order = _resolve_book(db, user, file_id)
+def get_chapter(
+    file_id: str,
+    index: int,
+    email: Optional[str] = Query(default=None),
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    row, _delivery, _order = _resolve_book(db, user, file_id, email)
     book = _parsed(row)
     if index < 0 or index >= len(book.chapters):
         raise HTTPException(status_code=404, detail="章节不存在")
@@ -378,10 +413,11 @@ def get_chapter(file_id: str, index: int, user: User = Depends(get_current_user)
 def search_book(
     file_id: str,
     q: str = Query(min_length=1, max_length=30),
-    user: User = Depends(get_current_user),
+    email: Optional[str] = Query(default=None),
+    user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    row, _delivery, _order = _resolve_book(db, user, file_id)
+    row, _delivery, _order = _resolve_book(db, user, file_id, email)
     book = _parsed(row)
     needle = q.strip().lower()
     if not needle:

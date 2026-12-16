@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
+import { useIsMobile } from '../lib/useIsMobile'
+import { CheckoutMobile } from './mobile/CheckoutMobile'
 import { setGuestEmail } from '../lib/guestEmail'
 import { useAuth } from '../context/AuthContext'
 import { cartLineQty, cartLineTotal, expandCartLines, useCart } from '../context/CartContext'
@@ -17,6 +19,7 @@ export function CheckoutPage() {
   const { user, loading: authLoading, publicSettings, refreshMe } = useAuth()
   const { showToast } = useToast()
   const { showPurchaseResult } = usePurchaseResult()
+  const isMobile = useIsMobile()
 
   const pending = useMemo(() => items.filter((it) => !it.delivered), [items])
   const total = pending.reduce((s, it) => s + cartLineTotal(it), 0)
@@ -95,6 +98,29 @@ export function CheckoutPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  if (isMobile) {
+    return (
+      <CheckoutMobile
+        pending={pending}
+        items={items}
+        total={total}
+        debugMode={debugMode}
+        isFree={isFree}
+        payment={payment}
+        setPayment={setPayment}
+        setPaymentRequired={setPaymentRequired}
+        needEmail={needEmail}
+        checkoutEmail={checkoutEmail}
+        setCheckoutEmail={setCheckoutEmail}
+        submitting={submitting}
+        authLoading={authLoading}
+        onSetQuantity={setQuantity}
+        onRemoveAt={removeAt}
+        onSubmit={() => void submit()}
+      />
+    )
   }
 
   return (

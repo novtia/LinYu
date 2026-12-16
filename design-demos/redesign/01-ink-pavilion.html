@@ -1,0 +1,1235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>领匣 · 方案01 江南烟雨工笔水墨书斋</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --xuan: #F2EFE8;
+      --xuan-card: #FAF8F3;
+      --xuan-deep: #E6E0D3;
+      --ink: #1C2421;
+      --ink-soft: #4A5752;
+      --ink-mute: #7B8781;
+      --celadon: #2B5F56;
+      --celadon-deep: #1B423B;
+      --celadon-mist: #DFECE8;
+      --cinnabar: #B63B2E;
+      --gold-leaf: #B89454;
+      --line: rgba(28, 36, 33, 0.12);
+      --line-strong: rgba(28, 36, 33, 0.24);
+      --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+      --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      background-color: var(--xuan);
+      /* Rich Multi-layered Xuan Paper + Gold-Fleck + Misty Mountain Wash UI Background */
+      background-image:
+        radial-gradient(circle at 18% 22%, rgba(184, 148, 84, 0.14) 0 1.5px, transparent 2px),
+        radial-gradient(circle at 76% 48%, rgba(184, 148, 84, 0.12) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 42% 82%, rgba(184, 148, 84, 0.15) 0 1.5px, transparent 2px),
+        radial-gradient(900px 480px at 0% 12%, rgba(43, 95, 86, 0.08), transparent 65%),
+        radial-gradient(900px 520px at 100% 65%, rgba(184, 148, 84, 0.09), transparent 65%);
+      background-size: 160px 160px, 210px 210px, 190px 190px, 100% 100%, 100% 100%;
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: clip;
+    }
+
+    /* Fixed Side-Margin Ornamental Ink Bamboo & Seal Watermarks (丰富页面两侧边角料，绝不留死白) */
+    .margin-ornament-left,
+    .margin-ornament-right {
+      position: fixed;
+      top: 120px;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.55;
+    }
+    .margin-ornament-left { left: 16px; }
+    .margin-ornament-right { right: 16px; top: 260px; }
+
+    a { color: inherit; text-decoration: none; }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    .wrap { position: relative; z-index: 2; width: min(1260px, calc(100% - 36px)); margin: 0 auto; }
+
+    /* 1. Top Woodblock Scroll Notice & Coupon Strip */
+    .top-scroll-bar {
+      background: #1B2925;
+      color: #E5EFEA;
+      border-bottom: 2px solid var(--gold-leaf);
+      font-size: 12px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+    }
+    .top-scroll-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .gold-coupon {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 10px;
+      background: rgba(184, 148, 84, 0.2);
+      border: 1px solid var(--gold-leaf);
+      color: #F5DFB0;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    /* 2. Sticky & Scroll-Hovering Carved-Window Header + Hover Dropdown Menus */
+    .pavilion-header {
+      position: sticky;
+      top: 0;
+      z-index: 95;
+      background: rgba(250, 248, 243, 0.93);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line-strong);
+      box-shadow: 0 4px 20px rgba(28, 36, 33, 0.04);
+      transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+    /* Traditional Fretwork Pattern Sub-border (回纹装饰细边) */
+    .pavilion-header::after {
+      content: "";
+      display: block;
+      height: 4px;
+      background: repeating-linear-gradient(90deg, rgba(43,95,86,0.18) 0 8px, transparent 8px 12px, rgba(184,148,84,0.28) 12px 16px, transparent 16px 20px);
+      transition: opacity 0.24s ease;
+    }
+    .pavilion-header.is-floating {
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border-bottom-color: transparent;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    .pavilion-header.is-floating::after {
+      opacity: 0;
+    }
+    .header-row {
+      pointer-events: auto;
+      height: 66px;
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      border: 1px solid transparent;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), padding 0.3s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, border-radius 0.3s ease;
+    }
+    .pavilion-header.is-floating .header-row {
+      transform: translateY(10px);
+      padding: 0 18px;
+      background: rgba(250, 248, 243, 0.95);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-color: rgba(184, 148, 84, 0.5);
+      border-radius: 12px;
+      box-shadow: 0 16px 38px -12px rgba(20, 36, 32, 0.22), inset 0 0 0 3px rgba(242, 239, 232, 0.6);
+    }
+    .seal-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .brand-emblem {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      display: block;
+      box-shadow: 0 3px 10px rgba(28, 36, 33, 0.12);
+      transition: transform 0.22s ease;
+    }
+    .seal-brand:hover .brand-emblem { transform: translateY(-1px) scale(1.03); }
+    .seal-brand strong { font-family: var(--serif); font-size: 20px; font-weight: 900; letter-spacing: 0.08em; display: block; line-height: 1.1; }
+    .seal-brand small { font-family: var(--mono); font-size: 10px; color: var(--ink-mute); letter-spacing: 0.16em; }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--serif);
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .nav-item {
+      position: relative;
+      height: 66px;
+      display: flex;
+      align-items: center;
+    }
+    .nav-trigger {
+      position: relative;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--ink-soft);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .nav-item:hover .nav-trigger,
+    .nav-item:focus-within .nav-trigger,
+    .nav-trigger.active {
+      color: var(--celadon-deep);
+      background: rgba(43, 95, 86, 0.09);
+    }
+    .nav-trigger.active::after {
+      content: "◆";
+      position: absolute;
+      bottom: -8px; left: 50%;
+      transform: translateX(-50%);
+      font-size: 8px;
+      color: var(--cinnabar);
+    }
+    .nav-caret {
+      font-size: 10px;
+      font-family: var(--sans);
+      opacity: 0.6;
+      transition: transform 0.22s ease, opacity 0.22s ease, color 0.22s ease;
+    }
+    .nav-item:hover .nav-caret,
+    .nav-item:focus-within .nav-caret {
+      transform: rotate(180deg);
+      opacity: 1;
+      color: var(--cinnabar);
+    }
+
+    /* Xuan-Paper Hover Dropdown Panel */
+    .nav-dropdown {
+      position: absolute;
+      top: calc(100% - 4px);
+      left: 0;
+      min-width: 252px;
+      background: var(--xuan-card);
+      border: 1px solid rgba(184, 148, 84, 0.55);
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: 0 18px 42px -12px rgba(20, 36, 32, 0.24), inset 0 0 0 3px var(--xuan);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s;
+      z-index: 120;
+      font-family: var(--sans);
+      font-weight: 400;
+    }
+    .nav-dropdown.align-right {
+      left: auto;
+      right: 0;
+      min-width: 280px;
+    }
+    .nav-dropdown::before {
+      content: "";
+      position: absolute;
+      top: -14px; left: 0; right: 0;
+      height: 14px;
+    }
+    .nav-item:hover .nav-dropdown,
+    .nav-item:focus-within .nav-dropdown,
+    .cart-hover-wrap:hover .nav-dropdown,
+    .cart-hover-wrap:focus-within .nav-dropdown {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .dd-kicker {
+      font-family: var(--serif);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-mute);
+      padding: 2px 8px 7px;
+      border-bottom: 1px dashed var(--line-strong);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dd-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 8px 9px;
+      border: 0;
+      background: transparent;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--ink);
+      text-align: left;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .dd-link:hover {
+      background: var(--celadon-mist);
+      color: var(--celadon-deep);
+    }
+    .dd-link small {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-mute);
+    }
+    .dd-foot-note {
+      margin-top: 7px;
+      padding: 8px 9px;
+      background: var(--xuan);
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      border-left: 2.5px solid var(--cinnabar);
+    }
+    .cart-hover-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .search-scroll {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 12px;
+      background: var(--xuan);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      width: min(300px, 100%);
+    }
+    .search-scroll input { border: 0; outline: none; background: none; flex: 1; font-size: 13px; min-width: 0; }
+
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .btn-celadon {
+      height: 38px;
+      padding: 0 16px;
+      background: var(--celadon);
+      color: #fff;
+      border: 1px solid var(--celadon-deep);
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+    .btn-celadon:hover { background: var(--celadon-deep); }
+    /* Pure text-driven User Initial Badge (不依赖任何后端头像图片!) */
+    .avatar-glyph {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: var(--xuan-deep);
+      border: 1.5px solid var(--gold-leaf);
+      color: var(--ink);
+      font-family: var(--serif);
+      font-weight: 900;
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+    }
+
+    /* 3. Panoramic Illustrated Hero Frame (使用生成的江南烟雨工笔水墨背景画!) */
+    .hero-pavilion {
+      margin-top: 22px;
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid var(--line-strong);
+      box-shadow: 0 18px 42px -24px rgba(27, 66, 59, 0.35);
+      background-color: #E7EFEA;
+      background-image:
+        linear-gradient(90deg, rgba(244, 243, 236, 0.94) 0%, rgba(244, 243, 236, 0.82) 44%, rgba(244, 243, 236, 0.15) 78%, rgba(244, 243, 236, 0.0) 100%),
+        url("./assets/s1-hero-pavilion.jpg");
+      background-size: cover;
+      background-position: right center;
+      padding: 44px 48px;
+      min-height: 360px;
+      display: flex;
+      align-items: center;
+    }
+    /* Begonia Corner Filigree Frame (海棠角花装饰内框) */
+    .hero-pavilion::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border: 1px solid rgba(43, 95, 86, 0.22);
+      pointer-events: none;
+    }
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      max-width: 560px;
+    }
+    .ink-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 10px;
+      background: rgba(43, 95, 86, 0.1);
+      border-left: 3px solid var(--cinnabar);
+      font-family: var(--serif);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--celadon-deep);
+      margin-bottom: 14px;
+    }
+    .hero-content h1 {
+      margin: 0 0 14px;
+      font-family: var(--serif);
+      font-size: clamp(2rem, 3.6vw, 2.85rem);
+      font-weight: 900;
+      line-height: 1.2;
+      letter-spacing: 0.02em;
+    }
+    .hero-content h1 em {
+      font-style: normal;
+      color: var(--celadon);
+      position: relative;
+    }
+    .hero-content p {
+      margin: 0 0 22px;
+      color: var(--ink-soft);
+      font-size: 14.5px;
+      line-height: 1.85;
+    }
+    .hero-btns {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .btn-cinnabar {
+      height: 44px;
+      padding: 0 24px;
+      background: var(--cinnabar);
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      font-family: var(--serif);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      box-shadow: 0 8px 20px -8px rgba(182, 59, 46, 0.55);
+    }
+    .btn-paper {
+      height: 44px;
+      padding: 0 20px;
+      background: rgba(255,255,255,0.82);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      font-family: var(--serif);
+      font-weight: 700;
+      font-size: 14.5px;
+    }
+    .hero-seals {
+      display: flex;
+      gap: 24px;
+      padding-top: 16px;
+      border-top: 1px dashed rgba(28,36,33,0.2);
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      flex-wrap: wrap;
+    }
+    .hero-seals b { font-family: var(--serif); font-size: 16px; color: var(--ink); margin-right: 4px; }
+
+    /* 4. Ornamental Utility Ribbon (在读书架进度 + 免登录查单取件 + 公告) */
+    .utility-ribbon {
+      margin: 16px 0 22px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 0.95fr;
+      gap: 14px;
+    }
+    .ornate-box {
+      background: var(--xuan-card);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 14px 16px;
+      position: relative;
+      box-shadow: inset 0 0 0 3px var(--xuan), inset 0 0 0 4px rgba(184, 148, 84, 0.22);
+    }
+    .box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--celadon-deep);
+      margin-bottom: 8px;
+    }
+    .prog-line {
+      height: 5px; background: var(--xuan-deep); border-radius: 99px; overflow: hidden; margin-top: 6px;
+    }
+    .prog-line i { display: block; height: 100%; background: var(--celadon); }
+
+    /* 5. Two-Column Storefront Body (Left Catalog + Right Rich Bookshop Side-Details) */
+    .store-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 22px;
+      align-items: start;
+      padding-bottom: 48px;
+    }
+
+    /* Filter Plaque Bar */
+    .filter-plaque {
+      background: var(--xuan-card);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 12px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .cat-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cat-tabs button {
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      font-family: var(--serif);
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--ink-soft);
+    }
+    .cat-tabs button.active {
+      background: var(--celadon);
+      color: #fff;
+    }
+
+    /* Backend-Agnostic Pure Text/Ornamental Book Cards (零假商品图，全靠装帧纹样撑满颜值!) */
+    .plaque-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .scroll-card {
+      background: var(--xuan-card);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 104px minmax(0, 1fr);
+      gap: 16px;
+      position: relative;
+      transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+    }
+    .scroll-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--celadon);
+      box-shadow: 0 16px 32px -20px rgba(27, 66, 59, 0.42);
+    }
+    /* Traditional Song-Brocade & Thread-Bound Cover Frame (纯 CSS+SVG 线装函套，后端任意标题自动生成封面!) */
+    .thread-cover {
+      aspect-ratio: 3 / 4.2;
+      border-radius: 4px;
+      background: var(--cov-bg, #23443D);
+      padding: 10px 8px 10px 16px;
+      position: relative;
+      box-shadow: -3px 0 0 rgba(0,0,0,0.28), 0 8px 16px -8px rgba(0,0,0,0.4);
+      display: flex;
+      justify-content: space-between;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    /* Authentic Chinese Stab-Binding Stitches on Left Spine (线装书装订线纹样!) */
+    .thread-cover::before {
+      content: "";
+      position: absolute;
+      left: 6px; top: 0; bottom: 0;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.35);
+      box-shadow:
+        -6px 22px 0 1px rgba(255,255,255,0.45),
+        -6px 54px 0 1px rgba(255,255,255,0.45),
+        -6px 86px 0 1px rgba(255,255,255,0.45),
+        -6px 118px 0 1px rgba(255,255,255,0.45);
+    }
+    /* Faint Cloud Pattern Watermark inside Cover */
+    .thread-cover::after {
+      content: "匣";
+      position: absolute;
+      right: -8px; bottom: -12px;
+      font-family: var(--serif);
+      font-size: 58px;
+      font-weight: 900;
+      color: rgba(255,255,255,0.08);
+      pointer-events: none;
+    }
+    .title-qian {
+      background: #FAF6EC;
+      color: var(--ink);
+      border: 1px solid var(--gold-leaf);
+      padding: 6px 4px;
+      writing-mode: vertical-rl;
+      font-family: var(--serif);
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      height: fit-content;
+      max-height: 100%;
+      overflow: hidden;
+      z-index: 2;
+    }
+    .cover-cat-stamp {
+      align-self: flex-end;
+      border: 1px solid rgba(245, 223, 176, 0.6);
+      color: #F5DFB0;
+      font-size: 9.5px;
+      padding: 2px 4px;
+      writing-mode: vertical-rl;
+      letter-spacing: 0.1em;
+      z-index: 2;
+    }
+
+    .sc-body { display: flex; flex-direction: column; min-width: 0; }
+    .sc-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .sc-tag {
+      font-size: 11px;
+      padding: 1px 7px;
+      background: var(--celadon-mist);
+      color: var(--celadon-deep);
+      border-radius: 3px;
+      font-weight: 600;
+    }
+    .sc-body h3 {
+      margin: 0 0 6px;
+      font-family: var(--serif);
+      font-size: 16.5px;
+      font-weight: 900;
+      line-height: 1.3;
+      cursor: pointer;
+    }
+    .sc-body h3:hover { color: var(--celadon); }
+    .sc-desc {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      line-height: 1.65;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      flex: 1;
+    }
+    .sc-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-mute);
+      margin-bottom: 10px;
+    }
+    .sc-foot {
+      padding-top: 10px;
+      border-top: 1px dashed var(--line-strong);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sc-price {
+      font-family: var(--serif);
+      font-weight: 900;
+      font-size: 19px;
+      color: var(--cinnabar);
+    }
+    .sc-acts { display: flex; gap: 6px; }
+    .sm-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 5px;
+      border: 1px solid var(--line-strong);
+      background: #fff;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .sm-btn.fill {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+    .sm-btn.fill:hover { background: var(--celadon); border-color: var(--celadon); }
+
+    /* 6. Illustrated Scholar's Desk Commission Banner (使用生成的书斋案头插画 s1-commission-desk.jpg!) */
+    .scholar-commission {
+      margin: 6px 0 56px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--gold-leaf);
+      background-color: #12211F;
+      background-image:
+        linear-gradient(90deg, rgba(16, 30, 28, 0.94) 0%, rgba(16, 30, 28, 0.84) 48%, rgba(16, 30, 28, 0.25) 100%),
+        url("./assets/s1-commission-desk.jpg");
+      background-size: cover;
+      background-position: right center;
+      color: #F4EFE4;
+      padding: 38px 44px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 36px;
+      align-items: center;
+      box-shadow: 0 20px 44px -22px rgba(16, 30, 28, 0.65);
+    }
+    .comm-calc-panel {
+      background: rgba(18, 32, 29, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(184, 148, 84, 0.45);
+      border-radius: 10px;
+      padding: 20px 22px;
+    }
+
+    /* Right Side Column: Pure UI-Ornamented Bookstore Widgets */
+    .side-scrolls { display: flex; flex-direction: column; gap: 16px; }
+    .side-card {
+      background: var(--xuan-card);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 18px;
+      position: relative;
+    }
+    /* Hanging Silk Tassel Accent on Top Leaderboard Card */
+    .tassel-badge {
+      position: absolute;
+      top: -1px; right: 16px;
+      background: var(--cinnabar);
+      color: #fff;
+      font-family: var(--serif);
+      font-size: 11px;
+      padding: 4px 6px 8px;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+    }
+    .side-card h4 {
+      margin: 0 0 12px;
+      font-family: var(--serif);
+      font-size: 15.5px;
+      font-weight: 900;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .rank-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--line);
+      cursor: pointer;
+    }
+    .rank-line:last-child { border-bottom: 0; }
+    .cn-idx {
+      width: 22px; height: 22px;
+      border-radius: 4px;
+      background: var(--xuan-deep);
+      font-family: var(--serif);
+      font-size: 12px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .rank-line:nth-child(1) .cn-idx { background: var(--cinnabar); color: #fff; }
+    .rank-line:nth-child(2) .cn-idx { background: var(--celadon); color: #fff; }
+    .rank-line:nth-child(3) .cn-idx { background: var(--gold-leaf); color: #fff; }
+
+    /* Modal */
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(20,28,25,0.58); backdrop-filter: blur(4px);
+      z-index: 150; display: none; place-items: center; padding: 16px;
+    }
+    .modal-mask.open { display: grid; }
+    .xuan-modal {
+      width: min(640px, 100%);
+      background: var(--xuan-card);
+      border: 2px solid var(--gold-leaf);
+      border-radius: 10px;
+      padding: 28px 32px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+    }
+
+    footer {
+      border-top: 1px solid var(--line-strong);
+      background: rgba(230, 224, 211, 0.55);
+      padding: 28px 0;
+      font-size: 12.5px;
+      color: var(--ink-soft);
+    }
+
+    .toast {
+      position: fixed; top: 76px; right: 24px; z-index: 200;
+      background: var(--ink); color: #F5DFB0; border: 1px solid var(--gold-leaf);
+      padding: 10px 18px; border-radius: 6px; font-size: 13px;
+      opacity: 0; pointer-events: none; transition: 0.22s;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 1040px) {
+      .utility-ribbon, .store-layout, .scholar-commission { grid-template-columns: 1fr; }
+      .search-scroll, .margin-ornament-left, .margin-ornament-right { display: none; }
+    }
+    @media (max-width: 680px) {
+      .nav-links { display: none; }
+      .hero-pavilion { padding: 28px 22px; background-position: 75% center; }
+      .plaque-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Side-Margin Ink Bamboo & Seal SVG Ornaments (UI 边角料水印) -->
+  <svg class="margin-ornament-left" width="70" height="320" viewBox="0 0 70 320" fill="none">
+    <path d="M22 310 C24 220, 18 120, 28 10" stroke="#2B5F56" stroke-width="1.5" stroke-opacity="0.28"/>
+    <path d="M24 140 C42 128, 52 132, 64 118 C48 138, 36 142, 24 144 Z" fill="#2B5F56" fill-opacity="0.2"/>
+    <path d="M23 190 C44 182, 56 188, 66 176 C48 192, 35 196, 23 194 Z" fill="#2B5F56" fill-opacity="0.16"/>
+    <rect x="10" y="240" width="24" height="48" stroke="#B63B2E" stroke-opacity="0.35" stroke-width="1"/>
+  </svg>
+  <svg class="margin-ornament-right" width="64" height="260" viewBox="0 0 64 260" fill="none">
+    <circle cx="32" cy="40" r="22" stroke="#B89454" stroke-opacity="0.28" stroke-dasharray="3 3"/>
+    <path d="M32 76 V240" stroke="#B89454" stroke-opacity="0.22"/>
+  </svg>
+
+  <!-- 1. Top Notice & Coupon Bar -->
+  <div class="top-scroll-bar">
+    <div class="wrap top-scroll-inner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="gold-coupon" data-copy="XIA2026">❖ 书斋雅集满 ¥60 减 ¥10 礼券：<b>XIA2026</b> [点击取券]</span>
+        <span>支付宝 · 微信 · USDT 链上核销秒发入匣</span>
+      </div>
+      <span>● 今日已自动启封发匣 <b>164</b> 卷 · 付费内容私密鉴权</span>
+    </div>
+  </div>
+
+  <!-- 2. Main Header (Scroll-Floating + Hover Dropdown Navigation) -->
+  <header class="pavilion-header" id="pavilionHeader">
+    <div class="wrap header-row">
+      <a href="#" class="seal-brand">
+        <img src="./assets/logo-02-casket.svg" alt="领匣书斋 Logo" class="brand-emblem" id="brandLogoImg" />
+        <div>
+          <strong>领匣书斋</strong>
+          <small>LINGXIA PAVILION</small>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="主导航">
+        <div class="nav-item">
+          <a href="#catalog" class="nav-trigger active">藏书总目 <span class="nav-caret">▾</span></a>
+          <div class="nav-dropdown" role="menu">
+            <div class="dd-kicker"><span>按卷帙分类浏览</span><span>即付即发</span></div>
+            <button type="button" class="dd-link" data-nav-cat="all"><span>全部在售藏书</span><small>8 卷</small></button>
+            <button type="button" class="dd-link" data-nav-cat="long"><span>完结精校长卷</span><small>3 卷</small></button>
+            <button type="button" class="dd-link" data-nav-cat="short"><span>短章小集 · 番外</span><small>3 卷</small></button>
+            <button type="button" class="dd-link" data-nav-cat="bundle"><span>合帙套装与连载</span><small>2 卷</small></button>
+            <div class="dd-foot-note" style="cursor:pointer;" data-read="2">
+              新刊：《玻璃海岸》精校版 · <b style="color:var(--celadon-deep);">点击试阅 →</b>
+            </div>
+          </div>
+        </div>
+
+        <div class="nav-item">
+          <a href="#commission" class="nav-trigger">尺牍约稿 <span class="nav-caret">▾</span></a>
+          <div class="nav-dropdown" role="menu">
+            <div class="dd-kicker"><span>一对一执笔定制</span><span style="color:var(--celadon);">● 开放中</span></div>
+            <a href="#commission" class="dd-link"><span>润笔字数试算器</span><small>¥64/千字</small></a>
+            <a href="#commission" class="dd-link"><span>十二月上浣档期</span><small style="color:var(--celadon-deep);font-weight:700;">余 2 席</small></a>
+            <button type="button" class="dd-link" data-msg="短章生贺加急通道已开启，支持 48 小时内交初稿"><span>短章生贺加急通道</span><small style="color:var(--cinnabar);">随时可约</small></button>
+            <button type="button" class="dd-link" data-msg="已开启作者实时书信会话窗，可先沟通梗概再锁档"><span>发起一对一书信会话</span><small>50%锁档</small></button>
+          </div>
+        </div>
+
+        <div class="nav-item">
+          <a href="#catalog" class="nav-trigger" data-msg="已同步云端书架：当前在读 3 卷">我的书架 <span class="nav-caret">▾</span></a>
+          <div class="nav-dropdown" role="menu">
+            <div class="dd-kicker"><span>案头最近展卷</span><span>云端同步</span></div>
+            <div style="padding:6px 8px 10px;background:var(--xuan);border-radius:6px;margin-bottom:6px;">
+              <div style="font-family:var(--serif);font-weight:700;font-size:13px;">《深夜维修工》· 第十八章</div>
+              <div class="prog-line"><i style="width:68%"></i></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;color:var(--ink-mute);">
+                <span>已读 68%</span>
+                <button type="button" class="sm-btn" style="height:22px;padding:0 8px;font-size:11px;" data-read="1">展卷续读</button>
+              </div>
+            </div>
+            <button type="button" class="dd-link" data-msg="已同步云端书架：当前共收藏 3 卷精校本"><span>全部已购藏书</span><small>3 卷</small></button>
+            <button type="button" class="dd-link" data-msg="已展开案头书签夹：共 2 处划线批注"><span>书签与批注夹</span><small>2 枚</small></button>
+          </div>
+        </div>
+
+        <div class="nav-item">
+          <a href="#catalog" class="nav-trigger" data-msg="正在打开历史订单票据匣">我的订单 <span class="nav-caret">▾</span></a>
+          <div class="nav-dropdown" role="menu">
+            <div class="dd-kicker"><span>票据核验与取件</span><span>私密鉴权</span></div>
+            <button type="button" class="dd-link" data-msg="正在打开历史订单票据匣"><span>历史订单票据匣</span><small>永久有效</small></button>
+            <button type="button" class="dd-link" data-jump-order="1"><span>凭单号 / 邮箱免登录秒提</span><small>快速提取</small></button>
+            <button type="button" class="dd-link" data-copy="XIA2026"><span>领取满 ¥60 减 ¥10 雅集券</span><small style="color:var(--cinnabar);">XIA2026</small></button>
+          </div>
+        </div>
+      </nav>
+
+      <label class="search-scroll">
+        <span style="color:var(--ink-mute);">⌕</span>
+        <input type="search" id="searchInput" placeholder="检索书名、分类、梗概…" />
+      </label>
+
+      <div class="top-actions">
+        <div class="cart-hover-wrap">
+          <button type="button" class="btn-celadon" id="cartBtn">
+            书匣清单 (<span id="cartCount">2</span>)
+          </button>
+          <div class="nav-dropdown align-right" role="region" aria-label="书匣清单预览">
+            <div class="dd-kicker"><span>待启封书匣</span><span>EPUB + TXT</span></div>
+            <div class="dd-link" data-read="1"><span>《深夜维修工》全文+番外</span><small>¥38</small></div>
+            <div class="dd-link" data-read="2"><span>《玻璃海岸》全文精校版</span><small>¥32</small></div>
+            <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line-strong);display:flex;justify-content:space-between;align-items:center;font-size:12.5px;">
+              <span style="color:var(--ink-soft);">满减券后合计 <b style="color:var(--cinnabar);font-family:var(--serif);font-size:16px;">¥60.00</b></span>
+              <button type="button" class="sm-btn fill" data-msg="正在拉起收银台：支持支付宝 / 微信 / USDT 秒发入匣">去结账</button>
+            </div>
+          </div>
+        </div>
+        <div class="avatar-glyph" title="登录读者：林">林</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- 3. Panoramic Illustrated Hero (工笔水墨江南烟雨楼阁底图!) -->
+    <section class="hero-pavilion">
+      <div class="hero-content">
+        <span class="ink-kicker">烟雨藏书 · 随付即启</span>
+        <h1>好故事，<br/>装进<em>雕花书匣</em>带走。</h1>
+        <p>
+          完结长篇、短篇合集与一对一执笔约稿。付款核验即刻自动发匣，支持云端书架同步书签与离线双格式保存，藏书明细唯你一人可见。
+        </p>
+        <div class="hero-btns">
+          <a href="#catalog" class="btn-cinnabar">浏览在售书目</a>
+          <a href="#commission" class="btn-paper">定制专属约稿</a>
+        </div>
+        <div class="hero-seals">
+          <span><b>24</b>卷在售精校本</span>
+          <span><b>50%</b>定金锁档开笔</span>
+          <span><b>0.8秒</b>全天候自动发匣</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Ornamental Utility Ribbon (边角料：在读续读 + 订单快提 + 新刊牌记) -->
+    <section class="utility-ribbon">
+      <div class="ornate-box">
+        <div class="box-head">
+          <span>📖 案头在读 · 进度自动同步</span>
+          <button type="button" class="sm-btn" style="height:24px;font-size:11px;" data-read="1">展卷续读</button>
+        </div>
+        <div style="font-family:var(--serif);font-weight:700;font-size:14px;">《深夜维修工》· 第十八章 停摆扶梯</div>
+        <div class="prog-line"><i style="width:68%"></i></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-mute);margin-top:4px;">
+          <span>已夹入 2 枚书签</span><span>68%</span>
+        </div>
+      </div>
+
+      <div class="ornate-box">
+        <div class="box-head">
+          <span>🔑 凭单号 / 邮箱提取文件</span>
+          <span style="font-size:11px;color:var(--ink-mute);">免登录秒提</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <input type="text" id="orderInput" placeholder="输入订单号或下单邮箱…" style="flex:1;height:32px;padding:0 10px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;font-size:12px;min-width:0;" />
+          <button type="button" class="sm-btn fill" style="height:32px;" id="orderCheckBtn">验印取件</button>
+        </div>
+        <div style="font-size:11px;color:var(--ink-mute);margin-top:6px;">换设备亦可随时重新签发短时下载票据</div>
+      </div>
+
+      <div class="ornate-box">
+        <div class="box-head">
+          <span>📜 书斋新刊牌记</span>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--cinnabar);">NEW</span>
+        </div>
+        <p style="margin:0;font-size:12.5px;line-height:1.65;color:var(--ink-soft);">
+          本周新上架《玻璃海岸》28万字精校全本；十二月上旬定制约稿开放最后 2 席，定金锁档。
+        </p>
+      </div>
+    </section>
+
+    <!-- 5. Storefront Body: Left Catalog + Right Bookshop Side Scrolls -->
+    <div class="store-layout" id="catalog">
+      <main>
+        <div class="filter-plaque">
+          <div class="cat-tabs" id="catTabs">
+            <button type="button" class="active" data-cat="all">全部藏书 (8)</button>
+            <button type="button" data-cat="long">完结长卷 (3)</button>
+            <button type="button" data-cat="short">短章小集 (3)</button>
+            <button type="button" data-cat="bundle">合帙与连载 (2)</button>
+          </div>
+          <span style="font-size:12px;color:var(--ink-mute);">全部作品均支持分套餐选配与在线阅读</span>
+        </div>
+
+        <div class="plaque-grid" id="plaqueGrid"></div>
+      </main>
+
+      <!-- Right Sidebar: Pure Typographic & Ornamental Widgets (不依赖任何后端图片!) -->
+      <aside class="side-scrolls">
+        <div class="side-card">
+          <span class="tassel-badge">热卷</span>
+          <h4>书斋畅销榜</h4>
+          <div id="rankBox"></div>
+        </div>
+
+        <div class="side-card">
+          <h4>约稿排期牌</h4>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+            <div style="display:flex;justify-content:space-between;padding:6px 8px;background:var(--xuan);border-radius:4px;">
+              <span>十一月下浣</span><span style="color:var(--ink-mute);">已满额 (3/3)</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:6px 8px;background:var(--celadon-mist);border-radius:4px;color:var(--celadon-deep);font-weight:700;">
+              <span>十二月上浣</span><span>● 尚余 2 席</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:6px 8px;background:var(--xuan);border-radius:4px;">
+              <span>短章生贺加急</span><span style="color:var(--cinnabar);font-weight:700;">随时可约</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="side-card">
+          <h4>精校与连载记事</h4>
+          <div style="font-size:12px;color:var(--ink-soft);line-height:1.7;display:flex;flex-direction:column;gap:10px;">
+            <div><b style="color:var(--ink);">[11/24]</b> 《玻璃海岸》修订第19章勘误，已购读者书架自动更新。</div>
+            <div><b style="color:var(--ink);">[11/22]</b> 《雨夜租客》连载更新至第42章「倒行钟」。</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 6. Illustrated Scholar's Desk Commission Banner (工笔书案梅花烛光底图!) -->
+    <section class="scholar-commission" id="commission">
+      <div>
+        <span style="font-family:var(--mono);font-size:11px;letter-spacing:0.18em;color:#E6D3A7;">COMMISSION ATELIER · 秉烛修书</span>
+        <h2 style="font-family:var(--serif);font-size:clamp(1.7rem,3vw,2.35rem);margin:10px 0 12px;line-height:1.25;">想看的剧情与故人，<br/>由我为你秉烛成卷。</h2>
+        <p style="margin:0 0 20px;color:rgba(244,239,228,0.82);line-height:1.85;font-size:14px;max-width:46ch;">
+          长篇定制、平行番外、人物点梗，按千字透明计润笔。半数定金锁档开笔，内置实时对话窗一对一商议脉络，定稿满意后再奉尾款。
+        </p>
+        <div style="display:flex;gap:18px;font-family:var(--serif);font-size:13px;color:#E6D3A7;flex-wrap:wrap;">
+          <span>壹 · 投递梗概</span><span>→</span>
+          <span>贰 · 定金锁档</span><span>→</span>
+          <span>叁 · 试阅润色</span><span>→</span>
+          <span>肆 · 尾款封匣</span>
+        </div>
+      </div>
+
+      <div class="comm-calc-panel">
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:10px;">
+          <span>滑动估算定制篇幅</span>
+          <b style="font-family:var(--mono);color:#E6D3A7;">¥64 / 千字</b>
+        </div>
+        <input type="range" id="wordRange" min="5000" max="35000" step="1000" value="15000" style="width:100%;accent-color:#B89454;" />
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;margin:8px 0 14px;color:rgba(244,239,228,0.85);">
+          <span>篇幅：<b id="wTxt">15,000 字</b></span>
+          <span>工期：<b id="dTxt">约 3.2 天</b></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;border-top:1px dashed rgba(230,211,167,0.3);">
+          <span style="font-size:12px;">锁档定金 (50%)</span>
+          <strong id="depTxt" style="font-family:var(--mono);font-size:22px;color:#F5DFB0;">¥480.00</strong>
+        </div>
+        <div style="font-size:11.5px;color:rgba(244,239,228,0.65);margin-bottom:14px;" id="totTxt">完稿总润笔 ¥960.00 · 一对一私密交付</div>
+        <button type="button" class="btn-cinnabar" style="width:100%;height:40px;font-size:14px;" data-msg="已开启作者实时书信会话窗，可先沟通梗概再锁档">发起一对一约稿会话</button>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <span>© 2026 领匣书斋 LINGXIA · 支付即发 · 私密票据鉴权 · 永久云书架</span>
+      <span style="font-family:var(--mono);">xinx.shop</span>
+    </div>
+  </footer>
+
+  <!-- Modal -->
+  <div class="modal-mask" id="modalMask">
+    <div class="xuan-modal" id="modalBody"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* 纯后端文本字段模拟（无任何商品图 URL，完全靠线装题签组件自动渲染高颜值书封！） */
+    const PRODUCTS = [
+      { id: 1, cat: 'long', cov: '#1F3F38', short: '深夜维修工', tag: '完结长卷', name: '《深夜维修工》全文+独家番外', desc: '42万字完结精校版，附3篇未公开番外。凌晨三点的便利店与停摆的地下扶梯。', meta: 'EPUB · TXT | 42万字 | 多套餐可选', price: 38, excerpt: '凌晨两点四十七分，周叙白把工具箱搁在湿漉漉的水磨石地面上。收银台后的女人没抬头，指尖夹着十年前海港停航那天的旧船票。' },
+      { id: 2, cat: 'long', cov: '#263849', short: '玻璃海岸', tag: '新刊精校', name: '《玻璃海岸》全文精校版', desc: '海雾封锁的白塔海岛，一封迟到十年的退信揭开全镇沉默的悬案。', meta: 'EPUB · TXT | 28万字 | 已完结', price: 32, excerpt: '九月的雾气总是先漫过灯塔脚下的牡蛎壳滩涂。信封里没有信纸，只有半枚被海水蚀去编号的黄铜钥匙。' },
+      { id: 3, cat: 'bundle', cov: '#4A2B29', short: '都市围城集', tag: '三册合帙', name: '「都市围城」完结三部曲套装', desc: '三册口碑情感长篇一次收录，合集价直接立省 ¥34。', meta: '3×EPUB · TXT | 86万字 | 套装特惠', price: 128, excerpt: '成年人的溃堤往往静悄悄，像厨房里忘记关紧的水龙头，直到天亮才漫过脚背。' },
+      { id: 4, cat: 'short', cov: '#5A3D2B', short: '纸船与信', tag: '短篇合集', name: '《纸船与未寄信》六篇合集', desc: '六则关于站台、旧书摊与梅雨季的温柔短篇，适合睡前展卷。', meta: 'EPUB · TXT | 6篇 | 6.5万字', price: 45, excerpt: '她在旧书摊买下那本一九九八年版《海图集》时，第三十四页夹着一张折成纸船模样的轮渡票。' },
+      { id: 5, cat: 'bundle', cov: '#2D4035', short: '雨夜租客', tag: '连载包更', name: '《雨夜租客》全季连载通行卷', desc: '暴雨夜搬进阁楼的钟表匠从不打伞，购入即含后续全部更新章节。', meta: '云书架追更 · EPUB | 周更连载', price: 28, excerpt: '“阁楼每逢周四夜里会多出一扇窗。”签租约时随口开的玩笑，在第七天半夜应验了。' },
+      { id: 6, cat: 'short', cov: '#592522', short: '午夜便利店', tag: '悬疑短章', name: '《午夜二号便利店》', desc: '夜班守则第三条：凌晨两点后买红豆面包的客人递来硬币，切勿低头找零。', meta: 'TXT · 在线读 | 1.2万字 | 反转', price: 22, excerpt: '挂钟走过两点零一分，自动门的感应铃响了两声，可门外的柏油路上空无一人。' },
+      { id: 7, cat: 'short', cov: '#2F4D54', short: '补课盛夏录', tag: '纯甜番外', name: '《补课日记 · 盛夏番外》', desc: '毕业五年海边重逢与婚后日常补完篇，全糖无刀可独立阅读。', meta: 'EPUB | 8千字 | 番外单篇', price: 18, excerpt: '黑板右下角的值日生名字早就擦掉了，但盛夏蝉鸣一响，他还是习惯性回头望向靠窗的位置。' },
+      { id: 8, cat: 'long', cov: '#3D354B', short: '北纬停靠站', tag: '冬日公路', name: '《北纬四十二度停靠站》', desc: '暴风雪封锁的北方小站，七十二小时困守里重逢不告而别的旧人。', meta: 'EPUB · TXT | 21万字 | 已完结', price: 30, excerpt: '绿皮火车的暖气片滋滋作响，车窗外的暴雪把站牌埋了一半。' }
+    ];
+
+    let activeCat = 'all';
+    let cart = 2;
+    const grid = document.getElementById('plaqueGrid');
+    const toast = document.getElementById('toast');
+    const mask = document.getElementById('modalMask');
+    const cnNums = ['壹', '贰', '叁', '肆', '伍'];
+
+    function pop(m) {
+      toast.textContent = m;
+      toast.classList.add('show');
+      clearTimeout(pop.t);
+      pop.t = setTimeout(() => toast.classList.remove('show'), 2300);
+    }
+
+    function render() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const list = PRODUCTS.filter(p =>
+        (activeCat === 'all' || p.cat === activeCat) &&
+        (!q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q))
+      );
+      grid.innerHTML = list.map(p => `
+        <article class="scroll-card">
+          <div class="thread-cover" style="--cov-bg:${p.cov}" data-read="${p.id}">
+            <span class="cover-cat-stamp">${p.tag}</span>
+            <span class="title-qian">${p.short}</span>
+          </div>
+          <div class="sc-body">
+            <div class="sc-top">
+              <span class="sc-tag">${p.tag}</span>
+              <span style="font-size:11px;color:var(--celadon);">● 即付即发</span>
+            </div>
+            <h3 data-read="${p.id}">${p.name}</h3>
+            <p class="sc-desc">${p.desc}</p>
+            <div class="sc-meta">${p.meta}</div>
+            <div class="sc-foot">
+              <span class="sc-price">¥${p.price}<small style="font-size:12px;font-weight:500;">.00</small></span>
+              <div class="sc-acts">
+                <button type="button" class="sm-btn" data-read="${p.id}">试读</button>
+                <button type="button" class="sm-btn fill" data-add="${p.name}">入匣</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    document.getElementById('rankBox').innerHTML = PRODUCTS.slice(0, 5).map((p, i) => `
+      <div class="rank-line" data-read="${p.id}">
+        <span class="cn-idx">${cnNums[i]}</span>
+        <span style="flex:1;font-family:var(--serif);font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name}</span>
+        <span style="font-family:var(--mono);font-size:12px;color:var(--cinnabar);font-weight:700;">¥${p.price}</span>
+      </div>
+    `).join('');
+
+    document.getElementById('catTabs').addEventListener('click', e => {
+      const b = e.target.closest('button[data-cat]');
+      if (!b) return;
+      activeCat = b.dataset.cat;
+      document.querySelectorAll('#catTabs button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      render();
+    });
+    document.getElementById('searchInput').addEventListener('input', render);
+
+    document.getElementById('wordRange').addEventListener('input', e => {
+      const w = Number(e.target.value);
+      const tot = (w / 1000) * 64;
+      document.getElementById('wTxt').textContent = w.toLocaleString() + ' 字';
+      document.getElementById('dTxt').textContent = '约 ' + (1.2 + w / 7500).toFixed(1) + ' 天';
+      document.getElementById('depTxt').textContent = '¥' + (tot / 2).toFixed(2);
+      document.getElementById('totTxt').textContent = `完稿总润笔 ¥${tot.toFixed(2)} · 一对一私密交付`;
+    });
+
+    document.getElementById('orderCheckBtn').addEventListener('click', () => {
+      const v = document.getElementById('orderInput').value.trim();
+      pop(v ? `正在核验凭据 ${v}，准备弹出下载匣…` : '请输入您的订单号或下单邮箱');
+    });
+
+    document.addEventListener('click', e => {
+      const cp = e.target.closest('[data-copy]');
+      if (cp) { pop(`礼券码 ${cp.dataset.copy} 已复制，结账立减 ¥10`); return; }
+      const add = e.target.closest('[data-add]');
+      if (add) {
+        cart++;
+        document.getElementById('cartCount').textContent = cart;
+        mask.classList.remove('open');
+        pop(`已收入书匣清单：${add.dataset.add}`);
+        return;
+      }
+      const rd = e.target.closest('[data-read]');
+      if (rd) {
+        const p = PRODUCTS.find(x => x.id === Number(rd.dataset.read)) || PRODUCTS[0];
+        document.getElementById('modalBody').innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px;">
+            <span style="font-size:12px;color:var(--celadon-deep);font-weight:700;">📜 书斋试阅卷 · ${p.meta}</span>
+            <button class="sm-btn" onclick="document.getElementById('modalMask').classList.remove('open')">收卷 ✕</button>
+          </div>
+          <h2 style="font-family:var(--serif);margin:0 0 12px;">${p.name}</h2>
+          <div style="background:var(--xuan);padding:18px 20px;border-radius:6px;font-family:var(--serif);font-size:15.5px;line-height:2.05;">${p.excerpt}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px;">
+            <strong style="font-family:var(--serif);font-size:24px;color:var(--cinnabar);">¥${p.price}.00</strong>
+            <button class="btn-celadon" data-add="${p.name}">收入书匣清单</button>
+          </div>
+        `;
+        mask.classList.add('open');
+        return;
+      }
+      const navCat = e.target.closest('[data-nav-cat]');
+      if (navCat) {
+        activeCat = navCat.dataset.navCat;
+        document.querySelectorAll('#catTabs button').forEach(x => {
+          x.classList.toggle('active', x.dataset.cat === activeCat);
+        });
+        render();
+        document.getElementById('catalog').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      const jumpOrder = e.target.closest('[data-jump-order]');
+      if (jumpOrder) {
+        const inp = document.getElementById('orderInput');
+        inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => inp.focus(), 350);
+        return;
+      }
+      const m = e.target.closest('[data-msg]');
+      if (m) { e.preventDefault(); pop(m.dataset.msg); }
+    });
+    mask.addEventListener('click', e => { if (e.target === mask) mask.classList.remove('open'); });
+    document.getElementById('cartBtn').addEventListener('click', () => pop(`当前书匣清单共 ${cart} 卷，支持支付宝 / 微信 / USDT 自动发匣`));
+
+    /* Scroll-floating Pavilion Header + Optional ?logo=01..05 Preview */
+    const pavilionHeader = document.getElementById('pavilionHeader');
+    const syncHeaderFloat = () => {
+      pavilionHeader.classList.toggle('is-floating', window.scrollY > 36);
+    };
+    window.addEventListener('scroll', syncHeaderFloat, { passive: true });
+    syncHeaderFloat();
+
+    const logoMap = {
+      '1': './assets/logo-01-seal.svg', '01': './assets/logo-01-seal.svg',
+      '2': './assets/logo-02-casket.svg', '02': './assets/logo-02-casket.svg',
+      '3': './assets/logo-03-pavilion.svg', '03': './assets/logo-03-pavilion.svg',
+      '4': './assets/logo-04-minimal.svg', '04': './assets/logo-04-minimal.svg',
+      '5': './assets/logo-05-fan.svg', '05': './assets/logo-05-fan.svg'
+    };
+    const qLogo = new URLSearchParams(window.location.search).get('logo');
+    if (qLogo && logoMap[qLogo]) {
+      document.getElementById('brandLogoImg').src = logoMap[qLogo];
+    }
+
+    render();
+  </script>
+</body>
+</html>

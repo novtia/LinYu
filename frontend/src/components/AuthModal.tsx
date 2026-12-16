@@ -7,6 +7,7 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
@@ -363,13 +364,13 @@ export function AuthModal() {
 
   if (!authOpen) return null
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[70] grid place-items-center bg-[rgba(20,32,28,0.5)] p-5"
+      className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-[rgba(20,32,28,0.52)] p-4"
       {...backdrop}
     >
       <div
-        className="w-[min(420px,100%)] overflow-hidden rounded-[22px] border border-[var(--line)] bg-fog"
+        className="w-full max-w-[400px] max-h-[90vh] overflow-y-auto rounded-[22px] border border-[var(--line)] bg-fog shadow-[0_24px_60px_rgba(20,32,28,0.3)]"
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 pt-5">
@@ -690,13 +691,14 @@ export function AuthModal() {
         }
         .field-input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(15,110,92,.12); }
       `}</style>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="grid gap-1.5">
+    <label className="flex min-w-0 flex-col gap-1.5">
       <span className="text-[0.82rem] font-semibold text-ink-soft">{label}</span>
       {children}
     </label>
@@ -720,9 +722,9 @@ function CaptchaField({
 }) {
   return (
     <Field label={hint ? `图形验证码（${hint}）` : '图形验证码'}>
-      <div className="grid grid-cols-[1fr_110px] gap-2.5">
+      <div className="flex min-w-0 items-center gap-2.5">
         <input
-          className="field-input"
+          className="field-input min-w-0 flex-1"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="输入右侧字符"
@@ -731,7 +733,7 @@ function CaptchaField({
         <button
           type="button"
           onClick={onRefresh}
-          className="relative h-11 overflow-hidden rounded-xl border border-[var(--line-strong)] bg-paper"
+          className="relative h-11 w-[108px] shrink-0 overflow-hidden rounded-xl border border-[var(--line-strong)] bg-paper"
           title="点击刷新验证码"
         >
           {captcha ? <img src={captcha.image} alt="验证码" className="h-full w-full object-cover" /> : null}
