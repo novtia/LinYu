@@ -340,3 +340,29 @@ class CommissionMessage(Base):
     recalled_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     thread: Mapped["CommissionThread"] = relationship(back_populates="messages")
+
+
+class PageView(Base):
+    """前台页面浏览记录（自动排除后台、管理员与爬虫，超过 90 天自动清理）。"""
+
+    __tablename__ = "page_views"
+    __table_args__ = (
+        Index("ix_page_views_created_visitor", "created_at", "visitor_id"),
+        Index("ix_page_views_created_product", "created_at", "product_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    visitor_id: Mapped[str] = mapped_column(String(64), index=True)
+    session_id: Mapped[str] = mapped_column(String(64), index=True, default="")
+    user_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    path: Mapped[str] = mapped_column(String(255), index=True)
+    page_kind: Mapped[str] = mapped_column(String(24), index=True, default="other")
+    product_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    ref_source: Mapped[str] = mapped_column(String(24), index=True, default="direct")
+    referrer_host: Mapped[str] = mapped_column(String(128), default="")
+    device: Mapped[str] = mapped_column(String(16), default="desktop")
+    browser: Mapped[str] = mapped_column(String(24), default="其他")
+    os: Mapped[str] = mapped_column(String(24), default="其他")
+    country: Mapped[str] = mapped_column(String(32), default="未知")
+    ip_masked: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)

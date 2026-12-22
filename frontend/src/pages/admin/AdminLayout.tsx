@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { Link, Navigate, Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
+  Activity,
   ChevronRight,
   CreditCard,
   Globe,
@@ -42,7 +43,10 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'workspace',
     title: '工作台',
     icon: LayoutDashboard,
-    items: [{ to: '/admin', end: true, label: '概览', short: '概览', icon: LayoutDashboard }],
+    items: [
+      { to: '/admin', end: true, label: '概览', short: '概览', icon: LayoutDashboard },
+      { to: '/admin/traffic', label: '流量统计', short: '流量', icon: Activity },
+    ],
   },
   {
     id: 'ops',
@@ -76,6 +80,7 @@ const NAV_GROUPS: NavGroup[] = [
 
 const TITLES: Record<string, string> = {
   '/admin': '概览',
+  '/admin/traffic': '流量统计',
   '/admin/products': '商品与分类',
   '/admin/products/new': '新增商品',
   '/admin/categories': '商品与分类',

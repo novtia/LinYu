@@ -370,7 +370,7 @@ export function ProductDetailPage() {
           <section className="hero-card">
             <div className={`hero-cover ${tone} ${product.cover_url ? 'has-img' : ''}`}>
               {product.cover_url ? (
-                <img src={product.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                <img src={product.cover_url} alt="" decoding="async" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
               ) : null}
               <span className="c-serial">{serial}</span>
               <span className="c-tag">{product.category_name || '作品'}</span>
@@ -603,7 +603,7 @@ export function ProductDetailPage() {
                           <Link to={`/product/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                             <i className={`rc-cov ${coverClass(p)} ${p.cover_url ? 'has-img' : ''}`}>
                               {p.cover_url ? (
-                                <img src={p.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                                <img src={p.cover_url} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
                               ) : (
                                 <s>{coverGlyph(p.name)}</s>
                               )}

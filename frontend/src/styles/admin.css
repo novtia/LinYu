@@ -1176,3 +1176,116 @@
   .lx-desk .pulse-strip .ps { flex: 1 1 50%; }
 }
 
+/* 流量统计观测台 & 概览客流联动条 */
+.lx-desk .traffic-online-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 9px; border-radius: 99px;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14);
+  color: #eef8f4; font-weight: 650;
+}
+.lx-desk .traffic-online-pill i,
+.lx-desk .dtb-online i {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: rgba(238, 248, 244, .38); display: inline-block;
+}
+.lx-desk .dtb-online i { background: rgba(20, 32, 28, .25); }
+.lx-desk .traffic-online-pill i.live,
+.lx-desk .dtb-online i.live {
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, .24);
+}
+.lx-desk .quick-links .hero-action-btn {
+  height: 30px; padding: 0 11px; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14);
+  color: #eef8f4; font-size: .75rem; font-weight: 650; transition: .18s var(--ease);
+}
+.lx-desk .quick-links .hero-action-btn:hover { background: rgba(255, 255, 255, .16); }
+.lx-desk .quick-links .hero-action-btn:disabled { opacity: .55; cursor: default; }
+
+.lx-desk .traffic-two-col {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 20px; margin-top: 20px; align-items: stretch;
+}
+.lx-desk .traffic-two-col > * { min-width: 0; }
+
+.lx-desk .lx-card-head h2 { align-items: center; }
+
+.lx-desk .traffic-funnel-list {
+  list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 13px;
+}
+.lx-desk .traffic-funnel-list .tf-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+}
+.lx-desk .traffic-funnel-list .tf-name b { font-size: .84rem; font-weight: 700; display: block; }
+.lx-desk .traffic-funnel-list .tf-name small { font-size: .7rem; color: var(--ink-mute); }
+.lx-desk .traffic-funnel-list .tf-nums { text-align: right; font-family: var(--font-mono); }
+.lx-desk .traffic-funnel-list .tf-nums b { font-size: .92rem; font-weight: 800; display: block; }
+.lx-desk .traffic-funnel-list .tf-nums small { font-size: .68rem; color: var(--ink-mute); }
+.lx-desk .traffic-funnel-list .tf-bar-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-top: 6px;
+}
+.lx-desk .traffic-funnel-list .tf-track {
+  height: 7px; border-radius: 99px; background: rgba(20, 32, 28, .07); overflow: hidden;
+}
+.lx-desk .traffic-funnel-list .tf-track i { display: block; height: 100%; border-radius: 99px; transition: width .25s var(--ease); }
+.lx-desk .traffic-funnel-list .tf-step-rate {
+  font-family: var(--font-mono); font-size: .69rem; font-weight: 700; color: var(--ink-soft);
+  padding: 1px 7px; border-radius: 99px; background: var(--fog); border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.lx-desk .geo-list {
+  list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 11px;
+}
+.lx-desk .geo-list .geo-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .8rem;
+}
+.lx-desk .geo-list .geo-top span { font-size: .72rem; color: var(--ink-mute); }
+
+.lx-desk .dash-traffic-bar {
+  margin-top: 16px; padding: 13px 18px; border-radius: 12px;
+  background: #fff; border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+}
+.lx-desk .dtb-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lx-desk .dtb-title {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--font-display); font-weight: 750; font-size: .95rem;
+}
+.lx-desk .dtb-title small {
+  font-family: var(--font-body); font-size: .72rem; font-weight: 600; color: var(--ink-mute);
+  padding: 1px 7px; border-radius: 99px; background: var(--fog); border: 1px solid var(--line);
+}
+.lx-desk .dtb-online {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: .75rem; color: var(--ink-soft);
+}
+.lx-desk .dtb-online b { font-family: var(--font-mono); color: var(--ink); }
+.lx-desk .dtb-metrics {
+  display: flex; align-items: center; gap: 24px; flex-wrap: wrap; flex: 1; justify-content: center;
+}
+.lx-desk .dtb-metrics > div {
+  display: flex; align-items: baseline; gap: 8px;
+}
+.lx-desk .dtb-metrics span { font-size: .75rem; color: var(--ink-mute); }
+.lx-desk .dtb-metrics b { font-family: var(--font-mono); font-size: 1.02rem; font-weight: 800; color: var(--ink); }
+.lx-desk .dtb-metrics em { font-style: normal; font-size: .7rem; font-weight: 700; }
+.lx-desk .dtb-metrics em.up { color: var(--teal); }
+.lx-desk .dtb-metrics em.down { color: var(--danger); }
+.lx-desk .dtb-metrics em.flat { color: var(--ink-mute); font-weight: 500; }
+.lx-desk .dtb-more {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: .78rem; font-weight: 700; color: var(--teal);
+  padding: 6px 11px; border-radius: 8px; background: var(--fog); border: 1px solid var(--line);
+  transition: .16s var(--ease);
+}
+.lx-desk .dtb-more:hover { border-color: var(--teal); background: var(--paper); }
+
+@media (max-width: 1160px) {
+  .lx-desk .traffic-two-col { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .lx-desk .dtb-metrics { justify-content: flex-start; gap: 12px 18px; }
+}
+

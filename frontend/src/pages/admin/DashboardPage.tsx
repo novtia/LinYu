@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, MessageSquare, Plus, Wallet } from 'lucide-react'
+import { Activity, ChevronRight, MessageSquare, Plus, Wallet } from 'lucide-react'
 import { ApiError, api } from '../../lib/api'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -153,6 +153,16 @@ export function DashboardPage() {
     { label: '待收尾款', unit: `${stock?.balance_count || 0} 笔待付`, val: yuanText(stock?.balance_money || 0), d: balD, spark: undefined },
   ]
 
+  const tPeriod = dash.traffic?.periods?.[period]
+  const tUv = tPeriod?.uv ?? 0
+  const tPrevUv = tPeriod?.prev_uv ?? 0
+  const tPv = tPeriod?.pv ?? 0
+  const tPrevPv = tPeriod?.prev_pv ?? 0
+  const tOnline = dash.traffic?.online_now ?? 0
+  const tConv = tUv > 0 ? Math.min(100, Math.round((orderN / tUv) * 1000) / 10) : 0
+  const tUvDelta = deltaPct(tUv, tPrevUv)
+  const tPvDelta = deltaPct(tPv, tPrevPv)
+
   return (
     <div className="lx-desk -m-4 min-h-full bg-fog px-5 py-6 md:-m-6 md:px-7 md:py-7">
       <div className="desk-inner">
@@ -179,6 +189,10 @@ export function DashboardPage() {
                 ))}
               </div>
               <div className="quick-links">
+                <Link to="/admin/traffic">
+                  <Activity className="h-3.5 w-3.5" />
+                  看流量
+                </Link>
                 <Link to="/admin/conversations">
                   <MessageSquare className="h-3.5 w-3.5" />
                   回对话
@@ -214,6 +228,41 @@ export function DashboardPage() {
               </article>
             ))}
           </div>
+        </section>
+
+        <section className="dash-traffic-bar" aria-label="客流与转化摘要">
+          <div className="dtb-left">
+            <span className="dtb-title">
+              <Activity className="h-4 w-4 text-teal" />
+              客流脉搏
+              <small>{range.label}</small>
+            </span>
+            <span className="dtb-online">
+              <i className={tOnline > 0 ? 'live' : ''} />
+              当前在线 <b>{tOnline}</b> 人
+            </span>
+          </div>
+          <div className="dtb-metrics">
+            <div>
+              <span>独立访客 UV</span>
+              <b>{tUv.toLocaleString()}</b>
+              <em className={tUvDelta.dir}>{tUvDelta.text}</em>
+            </div>
+            <div>
+              <span>页面浏览 PV</span>
+              <b>{tPv.toLocaleString()}</b>
+              <em className={tPvDelta.dir}>{tPvDelta.text}</em>
+            </div>
+            <div>
+              <span>访客→成单转化</span>
+              <b>{tConv}%</b>
+              <em className="flat">{orderN} 笔 / {tUv} UV</em>
+            </div>
+          </div>
+          <Link to="/admin/traffic" className="dtb-more">
+            流量统计详情
+            <ChevronRight className="h-4 w-4" />
+          </Link>
         </section>
 
         <div className="bento-top">

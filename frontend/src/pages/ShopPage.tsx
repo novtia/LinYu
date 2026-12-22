@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   Archive,
@@ -128,6 +128,14 @@ export function ShopPage() {
     [visible, featuredProduct],
   )
 
+  const handleAdd = useCallback(
+    (p: Product) => {
+      addProduct(p)
+      showToast('已加入购物车：' + p.name)
+    },
+    [addProduct, showToast],
+  )
+
   if (isMobile) {
     return (
       <ShopMobile
@@ -143,10 +151,7 @@ export function ShopPage() {
         hasCommissionCategory={hasCommissionCategory}
         notice={publicSettings?.notice}
         brand={publicSettings?.name || '领匣'}
-        onAdd={(p) => {
-          addProduct(p)
-          showToast('已加入购物车：' + p.name)
-        }}
+        onAdd={handleAdd}
       />
     )
   }
@@ -600,7 +605,13 @@ function ShopCover({
   return (
     <div className={`shop-cover ${coverClass(product)} ${product.cover_url ? 'has-img' : ''}`}>
       {product.cover_url ? (
-        <img src={product.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          src={product.cover_url}
+          alt=""
+          loading={featured ? 'eager' : 'lazy'}
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
       ) : null}
       {featured ? (
         <span className="feat-badge">

@@ -12,11 +12,12 @@ from .auth import check_secret_config
 from .database import Base, SessionLocal, engine
 from .migrate import migrate_schema
 from .origins import cors_origins
-from .routers import auth, captcha, categories, commission_chat, deliveries, downloads, orders, pay, payment, payment_channels, products, reader, settings, users, ws
+from .routers import auth, captcha, categories, commission_chat, deliveries, downloads, orders, pay, payment, payment_channels, products, reader, settings, traffic, users, ws
 from .seed import seed_if_empty
 from .services.chat_hub import hub
 from .services.files import ASSET_DIR, COVER_DIR, ensure_upload_dir
 from .services.order_expiry import purge_expired_unpaid_orders
+from .services.traffic import purge_expired_page_views
 from .services.usdt_payment import poll_pending_usdt_invoices
 
 logger = logging.getLogger("lingxia")
@@ -28,8 +29,9 @@ async def _purge_expired_orders_loop() -> None:
         db = SessionLocal()
         try:
             purge_expired_unpaid_orders(db)
+            purge_expired_page_views(db)
         except Exception:
-            logger.exception("清除过期未支付订单失败")
+            logger.exception("后台定时清理过期数据失败")
             db.rollback()
         finally:
             db.close()
@@ -55,6 +57,7 @@ async def lifespan(_: FastAPI):
     try:
         seed_if_empty(db)
         purge_expired_unpaid_orders(db)
+        purge_expired_page_views(db)
     except Exception:
         logger.exception("启动时清除过期未支付订单失败")
         db.rollback()
@@ -113,6 +116,7 @@ app.include_router(reader.router)
 app.include_router(settings.router)
 app.include_router(payment_channels.router)
 app.include_router(payment.router)
+app.include_router(traffic.router)
 
 
 @app.get("/api/health")

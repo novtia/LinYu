@@ -15,7 +15,8 @@
   background: #ffffff;
   border: 1px solid rgba(20, 32, 28, 0.08);
   border-radius: 18px;
-  box-shadow: 0 3px 12px rgba(20, 32, 28, 0.04);
+  box-shadow: 0 2px 8px rgba(20, 32, 28, 0.04);
+  contain: layout style;
 }
 
 .m-sec-head {
@@ -47,6 +48,16 @@
 }
 
 /* 通用按钮 */
+.m-btn-primary,
+.m-btn-secondary,
+.m-btn-sm,
+.m-pill,
+.m-back-btn,
+.m-thread-card {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .m-btn-primary {
   display: inline-flex;
   align-items: center;
@@ -114,12 +125,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  opacity: 0.26;
+  opacity: 0.18;
   pointer-events: none;
-  background-image:
-    radial-gradient(circle at 20% 30%, #fff 1.5px, transparent 2px),
-    radial-gradient(circle at 72% 65%, #fff 1px, transparent 1.6px);
-  background-size: 24px 24px, 16px 16px;
+  background-image: radial-gradient(circle at 25% 30%, rgba(255, 255, 255, 0.9) 1.2px, transparent 2px);
+  background-size: 24px 24px;
 }
 .m-cov.has-img::before { display: none; }
 .m-cov img {
@@ -343,7 +352,8 @@
   border-radius: 18px;
   background: #fff;
   border: 1px solid var(--line);
-  box-shadow: 0 4px 16px rgba(20, 32, 28, 0.05);
+  box-shadow: 0 3px 12px rgba(20, 32, 28, 0.04);
+  contain: layout style paint;
 }
 .m-feat-cov {
   width: 96px;
@@ -423,6 +433,9 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 238px;
 }
 .m-pcard-cov {
   width: 100%;
@@ -642,10 +655,13 @@
   border-radius: 16px;
   background: #fff;
   border: 1px solid var(--line);
-  box-shadow: 0 2px 8px rgba(20, 32, 28, 0.03);
+  box-shadow: 0 2px 6px rgba(20, 32, 28, 0.03);
   display: flex;
   flex-direction: column;
   gap: 5px;
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
 }
 .m-thread-card:active { background: var(--fog); }
 

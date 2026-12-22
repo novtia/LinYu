@@ -410,6 +410,18 @@ class DashboardSystemOut(BaseModel):
     products_on: int
 
 
+class DashboardTrafficPeriodOut(BaseModel):
+    pv: int = 0
+    prev_pv: int = 0
+    uv: int = 0
+    prev_uv: int = 0
+
+
+class DashboardTrafficOut(BaseModel):
+    online_now: int = 0
+    periods: dict[str, DashboardTrafficPeriodOut] = Field(default_factory=dict)
+
+
 class DashboardOut(BaseModel):
     today_orders: int
     yesterday_orders: int
@@ -427,6 +439,115 @@ class DashboardOut(BaseModel):
     todos: List[DashboardTodoOut] = Field(default_factory=list)
     conversations: List[DashboardConvOut] = Field(default_factory=list)
     system: DashboardSystemOut
+    traffic: Optional[DashboardTrafficOut] = None
+
+
+class TrafficHitIn(BaseModel):
+    path: str = Field(min_length=1, max_length=512)
+    referrer: str = Field(default="", max_length=1024)
+    visitor_id: str = Field(default="", max_length=64)
+    session_id: str = Field(default="", max_length=64)
+    screen_w: Optional[int] = Field(default=None, ge=0, le=20000)
+
+
+class TrafficKpisOut(BaseModel):
+    pv: int
+    prev_pv: int
+    uv: int
+    prev_uv: int
+    sessions: int
+    prev_sessions: int
+    online_now: int
+    bounce_rate: float
+    prev_bounce_rate: float
+    avg_pages: float
+    paid_orders: int
+    prev_paid_orders: int
+    conversion_rate: float
+    prev_conversion_rate: float
+
+
+class TrafficSeriesOut(BaseModel):
+    unit: str  # hour | day
+    labels: List[str]
+    pv: List[int]
+    uv: List[int]
+    hours_24: List[int]
+
+
+class TrafficFunnelStepOut(BaseModel):
+    key: str
+    label: str
+    hint: str
+    count: int
+    rate_from_top: float
+    rate_from_prev: float
+
+
+class TrafficProductRankOut(BaseModel):
+    product_id: int
+    name: str
+    sale_mode: str
+    status: str
+    pv: int
+    uv: int
+    paid_orders: int
+    revenue: float
+    conversion_rate: float
+
+
+class TrafficPageRankOut(BaseModel):
+    path: str
+    title: str
+    kind: str
+    pv: int
+    uv: int
+    share_pct: float
+
+
+class TrafficBucketItemOut(BaseModel):
+    key: str
+    label: str
+    pv: int
+    uv: int
+    pct: float
+
+
+class TrafficRecentHitOut(BaseModel):
+    id: int
+    at: datetime
+    path: str
+    title: str
+    kind: str
+    product_id: Optional[int] = None
+    visitor_tag: str
+    username: Optional[str] = None
+    ref_source: str
+    ref_label: str
+    referrer_host: str = ""
+    device: str
+    device_label: str
+    browser: str
+    os: str
+    country: str
+    ip_masked: str
+
+
+class TrafficOverviewOut(BaseModel):
+    period: str
+    period_label: str
+    kpis: TrafficKpisOut
+    series: TrafficSeriesOut
+    funnel: List[TrafficFunnelStepOut] = Field(default_factory=list)
+    top_products: List[TrafficProductRankOut] = Field(default_factory=list)
+    top_pages: List[TrafficPageRankOut] = Field(default_factory=list)
+    sources: List[TrafficBucketItemOut] = Field(default_factory=list)
+    top_referrers: List[TrafficBucketItemOut] = Field(default_factory=list)
+    devices: List[TrafficBucketItemOut] = Field(default_factory=list)
+    browsers: List[TrafficBucketItemOut] = Field(default_factory=list)
+    os_list: List[TrafficBucketItemOut] = Field(default_factory=list)
+    countries: List[TrafficBucketItemOut] = Field(default_factory=list)
+    recent_hits: List[TrafficRecentHitOut] = Field(default_factory=list)
 
 
 class LedgerRowOut(BaseModel):

@@ -659,6 +659,43 @@ def _migrate_product_tiers(conn) -> None:
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_product_files_tier_id ON product_files (tier_id)"))
 
 
+def _migrate_page_views(conn) -> None:
+    """流量统计表与联合索引。"""
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS page_views (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                visitor_id VARCHAR(64) NOT NULL,
+                session_id VARCHAR(64) DEFAULT '',
+                user_id VARCHAR(64),
+                path VARCHAR(255) NOT NULL,
+                page_kind VARCHAR(24) DEFAULT 'other',
+                product_id INTEGER,
+                ref_source VARCHAR(24) DEFAULT 'direct',
+                referrer_host VARCHAR(128) DEFAULT '',
+                device VARCHAR(16) DEFAULT 'desktop',
+                browser VARCHAR(24) DEFAULT '其他',
+                os VARCHAR(24) DEFAULT '其他',
+                country VARCHAR(32) DEFAULT '未知',
+                ip_masked VARCHAR(64) DEFAULT '',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_visitor_id ON page_views (visitor_id)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_session_id ON page_views (session_id)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_user_id ON page_views (user_id)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_path ON page_views (path)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_page_kind ON page_views (page_kind)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_product_id ON page_views (product_id)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_ref_source ON page_views (ref_source)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_created_at ON page_views (created_at)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_created_visitor ON page_views (created_at, visitor_id)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_page_views_created_product ON page_views (created_at, product_id)"))
+
+
 def migrate_schema(engine: Engine) -> None:
     """Add new columns / rebuild legacy tables for SQLite."""
     alterations = {
@@ -707,3 +744,4 @@ def migrate_schema(engine: Engine) -> None:
         _migrate_product_chat_loose(conn)
         _migrate_usdt_invoices(conn)
         _migrate_product_tiers(conn)
+        _migrate_page_views(conn)

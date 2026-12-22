@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
+import { useIsMobile } from '../lib/useIsMobile'
 import { cartLineQty, cartLineTotal, useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { QuantityStepper } from './QuantityStepper'
@@ -11,16 +11,7 @@ export function CartDropdown() {
   const { items, count, open, closeCart, removeAt, setQuantity } = useCart()
   const { showToast } = useToast()
   const navigate = useNavigate()
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false,
-  )
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)')
-    const onChange = () => setIsMobile(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
+  const isMobile = useIsMobile()
 
   const pending = items.filter((it) => !it.delivered)
   const total = pending.reduce((s, it) => s + cartLineTotal(it), 0)
@@ -135,7 +126,7 @@ export function CartDropdown() {
     return createPortal(
       <>
         <div
-          className="fixed inset-0 z-[90] bg-[rgba(20,32,28,0.42)] backdrop-blur-[2px]"
+          className="fixed inset-0 z-[90] bg-[rgba(20,32,28,0.45)]"
           onClick={closeCart}
           onMouseDown={(e) => e.stopPropagation()}
           aria-hidden

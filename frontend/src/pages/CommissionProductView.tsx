@@ -527,7 +527,7 @@ export function CommissionProductView({ product }: { product: Product }) {
                           <Link to={`/product/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                             <i className={`rc-cov ${coverClass(p)} ${p.cover_url ? 'has-img' : ''}`}>
                               {p.cover_url ? (
-                                <img src={p.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                                <img src={p.cover_url} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
                               ) : (
                                 <s>{coverGlyph(p.name)}</s>
                               )}

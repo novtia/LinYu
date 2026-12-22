@@ -20,6 +20,7 @@ from ..schemas import (
 )
 from ..seed import load_settings
 from ..services.commission import SALE_COMMISSION, SALE_NORMAL, is_commission_mode
+from ..services.traffic import build_dashboard_traffic
 
 SHANGHAI = timezone(timedelta(hours=8))
 TREND_DAYS = 30
@@ -390,4 +391,5 @@ def build_dashboard(db: Session) -> DashboardOut:
             users=int(users),
             products_on=int(products_on),
         ),
+        traffic=build_dashboard_traffic(db),
     )

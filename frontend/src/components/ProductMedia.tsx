@@ -17,7 +17,7 @@ export function ProductMedia({
     <div className={`product ${cover} ${className} relative overflow-hidden`}>
       <div className={`product-media relative ${aspectClass} overflow-hidden`}>
         {coverUrl ? (
-          <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={coverUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
           <>
             <div className="wash absolute inset-0" />

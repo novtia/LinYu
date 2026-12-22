@@ -324,7 +324,7 @@ export function CommissionMobile({
                   <div
                     className={`m-cov ${comm ? 'comm' : coverTone(item)} ${item.cover_url ? 'has-img' : ''} h-14 w-11 shrink-0 rounded-lg`}
                   >
-                    {item.cover_url ? <img src={item.cover_url} alt="" /> : null}
+                    {item.cover_url ? <img src={item.cover_url} alt="" loading="lazy" decoding="async" /> : null}
                     {item.cover_url ? null : <span className="m-cov-char text-[1.15rem]">{coverGlyph(item.name)}</span>}
                   </div>
                   <div className="min-w-0 flex-1">

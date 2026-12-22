@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Megaphone, PenLine, Plus, Star } from 'lucide-react'
 import { isCommissionProduct } from '../../lib/commission'
@@ -103,7 +104,9 @@ export function ShopMobile({
               to={`/product/${featuredProduct.id}`}
               className={`m-cov ${coverTone(featuredProduct)} ${featuredProduct.cover_url ? 'has-img' : ''} m-feat-cov`}
             >
-              {featuredProduct.cover_url ? <img src={featuredProduct.cover_url} alt="" /> : null}
+              {featuredProduct.cover_url ? (
+                <img src={featuredProduct.cover_url} alt="" decoding="async" fetchPriority="high" />
+              ) : null}
               <span className="m-feat-badge">
                 <Star className="h-2.5 w-2.5" strokeWidth={2.2} />
                 主推
@@ -178,59 +181,9 @@ export function ShopMobile({
 
       {gridProducts.length ? (
         <div className="m-grid-2">
-          {gridProducts.map((p) => {
-            const comm = isCommissionProduct(p)
-            const multi = (p.tiers || []).length > 1
-            const money = splitMoney(p.price)
-            const tag = comm ? '定制约稿' : p.category_name || '作品'
-            return (
-              <article key={p.id} className="m-pcard">
-                <Link
-                  to={`/product/${p.id}`}
-                  className={`m-cov ${comm ? 'comm' : coverTone(p)} ${p.cover_url ? 'has-img' : ''} m-pcard-cov`}
-                >
-                  {p.cover_url ? <img src={p.cover_url} alt="" /> : null}
-                  {comm ? (
-                    <PenLine className="relative z-[1] h-7 w-7 text-mint" strokeWidth={1.7} />
-                  ) : p.cover_url ? null : (
-                    <span className="m-cov-char">{coverGlyph(p.name)}</span>
-                  )}
-                  <span className="m-pcard-tag">{tag}</span>
-                </Link>
-                <div className="m-pcard-body">
-                  <div>
-                    <Link to={`/product/${p.id}`}>
-                      <h3 className="m-pcard-title">{p.name}</h3>
-                    </Link>
-                    <div className="m-pcard-meta">{comm ? '按字计价 · 定金50%' : '支付即发 · 永久保存'}</div>
-                  </div>
-                  <div className="m-pcard-foot">
-                    <span className="m-price" style={{ fontSize: '0.96rem' }}>
-                      ¥{money.head}
-                      <small>
-                        {money.frac}
-                        {comm ? '/k' : ''}
-                      </small>
-                    </span>
-                    {comm ? (
-                      <Link to={`/product/${p.id}`} className="m-btn-sm teal">
-                        约稿
-                      </Link>
-                    ) : multi ? (
-                      <Link to={`/product/${p.id}`} className="m-btn-sm soft">
-                        选套餐
-                      </Link>
-                    ) : (
-                      <button type="button" className="m-btn-sm teal" onClick={() => onAdd(p)}>
-                        <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
-                        加购
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            )
-          })}
+          {gridProducts.map((p) => (
+            <MobileProductCard key={p.id} product={p} onAdd={onAdd} />
+          ))}
         </div>
       ) : (
         <div className="m-card mt-3 py-10 text-center text-[0.84rem] text-ink-mute">
@@ -272,3 +225,63 @@ export function ShopMobile({
     </div>
   )
 }
+
+const MobileProductCard = memo(function MobileProductCard({
+  product: p,
+  onAdd,
+}: {
+  product: Product
+  onAdd: (p: Product) => void
+}) {
+  const comm = isCommissionProduct(p)
+  const multi = (p.tiers || []).length > 1
+  const money = splitMoney(p.price)
+  const tag = comm ? '定制约稿' : p.category_name || '作品'
+  return (
+    <article className="m-pcard">
+      <Link
+        to={`/product/${p.id}`}
+        className={`m-cov ${comm ? 'comm' : coverTone(p)} ${p.cover_url ? 'has-img' : ''} m-pcard-cov`}
+      >
+        {p.cover_url ? <img src={p.cover_url} alt="" loading="lazy" decoding="async" /> : null}
+        {comm ? (
+          <PenLine className="relative z-[1] h-7 w-7 text-mint" strokeWidth={1.7} />
+        ) : p.cover_url ? null : (
+          <span className="m-cov-char">{coverGlyph(p.name)}</span>
+        )}
+        <span className="m-pcard-tag">{tag}</span>
+      </Link>
+      <div className="m-pcard-body">
+        <div>
+          <Link to={`/product/${p.id}`}>
+            <h3 className="m-pcard-title">{p.name}</h3>
+          </Link>
+          <div className="m-pcard-meta">{comm ? '按字计价 · 定金50%' : '支付即发 · 永久保存'}</div>
+        </div>
+        <div className="m-pcard-foot">
+          <span className="m-price" style={{ fontSize: '0.96rem' }}>
+            ¥{money.head}
+            <small>
+              {money.frac}
+              {comm ? '/k' : ''}
+            </small>
+          </span>
+          {comm ? (
+            <Link to={`/product/${p.id}`} className="m-btn-sm teal">
+              约稿
+            </Link>
+          ) : multi ? (
+            <Link to={`/product/${p.id}`} className="m-btn-sm soft">
+              选套餐
+            </Link>
+          ) : (
+            <button type="button" className="m-btn-sm teal" onClick={() => onAdd(p)}>
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
+              加购
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+})

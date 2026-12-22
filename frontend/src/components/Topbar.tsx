@@ -38,10 +38,11 @@ export function Topbar() {
   const shopOn = !commissionsOn && !commissionOn && !ordersOn && (pathname.startsWith('/product') || pathname === '/')
 
   useEffect(() => {
+    if (!menuOpen && !cartOpen && !drawerOpen) return
     const onClick = (e: MouseEvent) => {
       const target = e.target as Node
-      if (menuRef.current && !menuRef.current.contains(target)) setMenuOpen(false)
-      if (cartRef.current && !cartRef.current.contains(target)) closeCart()
+      if (menuOpen && menuRef.current && !menuRef.current.contains(target)) setMenuOpen(false)
+      if (cartOpen && cartRef.current && !cartRef.current.contains(target)) closeCart()
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -56,14 +57,18 @@ export function Topbar() {
       document.removeEventListener('mousedown', onClick)
       document.removeEventListener('keydown', onKey)
     }
-  }, [closeCart])
+  }, [menuOpen, cartOpen, drawerOpen, closeCart])
 
   useEffect(() => {
     if (!drawerOpen) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    let prev: string | null = null
+    const raf = requestAnimationFrame(() => {
+      prev = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    })
     return () => {
-      document.body.style.overflow = prev
+      cancelAnimationFrame(raf)
+      if (prev !== null) document.body.style.overflow = prev
     }
   }, [drawerOpen])
 
@@ -116,7 +121,7 @@ export function Topbar() {
               <ShoppingBag className="h-[15px] w-[15px]" strokeWidth={1.8} />
               {count > 0 ? <span className="dot-n">{count > 99 ? '99+' : count}</span> : null}
             </button>
-            <CartDropdown />
+            {cartOpen ? <CartDropdown /> : null}
           </div>
 
           <div className="relative" ref={menuRef}>
@@ -248,12 +253,16 @@ export function Topbar() {
         </Link>
       </nav>
 
-      {/* 手机端网页侧边菜单抽屉（挂载到 body 避免被 header backdrop-filter 劫持 fixed） */}
+      {/* 手机端网页侧边菜单抽屉（挂载到 body 避免被 header 层级劫持 fixed） */}
       {typeof document !== 'undefined'
         ? createPortal(
             <>
-              {drawerOpen ? <div className="shop-drawer-mask" onClick={() => setDrawerOpen(false)} aria-hidden /> : null}
-              <aside className={`shop-drawer ${drawerOpen ? 'open' : ''}`} aria-label="站点菜单">
+              <div
+                className={`shop-drawer-mask ${drawerOpen ? 'open' : ''}`}
+                onClick={() => setDrawerOpen(false)}
+                aria-hidden
+              />
+              <aside className={`shop-drawer ${drawerOpen ? 'open' : ''}`} aria-label="站点菜单" aria-hidden={!drawerOpen}>
                 <div className="shop-drawer-head">
                   <span className="shop-brand">
                     <span className="brand-mark" aria-hidden />

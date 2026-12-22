@@ -409,6 +409,18 @@ export interface DashboardSystem {
   products_on: number
 }
 
+export interface DashboardTrafficPeriod {
+  pv: number
+  prev_pv: number
+  uv: number
+  prev_uv: number
+}
+
+export interface DashboardTraffic {
+  online_now: number
+  periods: Record<string, DashboardTrafficPeriod>
+}
+
 export interface Dashboard {
   today_orders: number
   yesterday_orders: number
@@ -426,6 +438,107 @@ export interface Dashboard {
   todos: DashboardTodo[]
   conversations: DashboardConv[]
   system: DashboardSystem
+  traffic?: DashboardTraffic | null
+}
+
+export interface TrafficKpis {
+  pv: number
+  prev_pv: number
+  uv: number
+  prev_uv: number
+  sessions: number
+  prev_sessions: number
+  online_now: number
+  bounce_rate: number
+  prev_bounce_rate: number
+  avg_pages: number
+  paid_orders: number
+  prev_paid_orders: number
+  conversion_rate: number
+  prev_conversion_rate: number
+}
+
+export interface TrafficSeries {
+  unit: 'hour' | 'day'
+  labels: string[]
+  pv: number[]
+  uv: number[]
+  hours_24: number[]
+}
+
+export interface TrafficFunnelStep {
+  key: string
+  label: string
+  hint: string
+  count: number
+  rate_from_top: number
+  rate_from_prev: number
+}
+
+export interface TrafficProductRank {
+  product_id: number
+  name: string
+  sale_mode: 'normal' | 'commission' | string
+  status: string
+  pv: number
+  uv: number
+  paid_orders: number
+  revenue: number
+  conversion_rate: number
+}
+
+export interface TrafficPageRank {
+  path: string
+  title: string
+  kind: string
+  pv: number
+  uv: number
+  share_pct: number
+}
+
+export interface TrafficBucketItem {
+  key: string
+  label: string
+  pv: number
+  uv: number
+  pct: number
+}
+
+export interface TrafficRecentHit {
+  id: number
+  at: string
+  path: string
+  title: string
+  kind: string
+  product_id?: number | null
+  visitor_tag: string
+  username?: string | null
+  ref_source: string
+  ref_label: string
+  referrer_host: string
+  device: string
+  device_label: string
+  browser: string
+  os: string
+  country: string
+  ip_masked: string
+}
+
+export interface TrafficOverview {
+  period: 'today' | '7' | '30' | 'month' | string
+  period_label: string
+  kpis: TrafficKpis
+  series: TrafficSeries
+  funnel: TrafficFunnelStep[]
+  top_products: TrafficProductRank[]
+  top_pages: TrafficPageRank[]
+  sources: TrafficBucketItem[]
+  top_referrers: TrafficBucketItem[]
+  devices: TrafficBucketItem[]
+  browsers: TrafficBucketItem[]
+  os_list: TrafficBucketItem[]
+  countries: TrafficBucketItem[]
+  recent_hits: TrafficRecentHit[]
 }
 
 export interface LedgerRow {

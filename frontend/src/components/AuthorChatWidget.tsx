@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowUpRight, ChevronLeft, ListFilter, LogIn, MessageCircle, PenLine, X } from 'lucide-react'
 import { ApiError, api } from '../lib/api'
@@ -10,8 +10,9 @@ import { useAuth } from '../context/AuthContext'
 import { useAuthorChat } from '../context/AuthorChatContext'
 import { useChatSocket } from '../context/ChatSocketContext'
 import { useToast } from '../context/ToastContext'
-import { CommissionChat } from './CommissionChat'
 import type { CommissionThread, CommissionThreadList, Product } from '../types'
+
+const CommissionChat = lazy(() => import('./CommissionChat').then((m) => ({ default: m.CommissionChat })))
 
 function statusMeta(t: CommissionThread): { label: string; tone: 'teal' | 'warn' | 'mute' } {
   if (!t.order_status) return { label: '沟通中', tone: 'mute' }
@@ -54,15 +55,19 @@ export function AuthorChatWidget() {
     return () => document.removeEventListener('keydown', onKey)
   }, [open, closeAuthorChat])
 
-  // Lock body scroll on mobile when chat sheet is open
+  // Lock body scroll on mobile when chat sheet is open (deferred past first animation frame)
   useEffect(() => {
     if (!open) return
     const mq = window.matchMedia('(max-width: 640px)')
     if (!mq.matches) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    let prev: string | null = null
+    const raf = requestAnimationFrame(() => {
+      prev = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    })
     return () => {
-      document.body.style.overflow = prev
+      cancelAnimationFrame(raf)
+      if (prev !== null) document.body.style.overflow = prev
     }
   }, [open])
 
@@ -307,59 +312,61 @@ export function AuthorChatWidget() {
               </div>
             </div>
           ) : (
-            <CommissionChat
-              key={active.id}
-              threadId={active.id}
-              viewer="user"
-              active={open && !showList}
-              className="acw-chat"
-              peerAvatar={brand.slice(0, 1)}
-              mineAvatar={(user.username || user.email || '我').slice(0, 1)}
-              placeholder="发消息给作者…"
-              orderId={active.order_id}
-              orderStatus={active.order_status}
-              balanceAmount={active.balance_amount}
-              deliveryLabel={active.word_count ? `${active.product_name} · ${formatWords(active.word_count)}` : active.product_name}
-              onUnread={applyUnread}
-              onOrderChange={(status) =>
-                setThreads((prev) => prev.map((t) => (t.id === active.id ? { ...t, order_status: status } : t)))
-              }
-              header={
-                <div className="acw-head">
-                  <span className="acw-av">{brand.slice(0, 1)}</span>
-                  <div className="acw-head-meta">
-                    <b>{active.product_name}</b>
-                    <small>
-                      {active.order_id ? active.order_id : `${brand} · 在线沟通`}
-                      {activeStatus ? ` · ${activeStatus.label}` : ''}
-                    </small>
-                  </div>
-                  {threads.length > 1 ? (
-                    <button
-                      type="button"
+            <Suspense fallback={<div className="acw-empty">正在加载对话…</div>}>
+              <CommissionChat
+                key={active.id}
+                threadId={active.id}
+                viewer="user"
+                active={open && !showList}
+                className="acw-chat"
+                peerAvatar={brand.slice(0, 1)}
+                mineAvatar={(user.username || user.email || '我').slice(0, 1)}
+                placeholder="发消息给作者…"
+                orderId={active.order_id}
+                orderStatus={active.order_status}
+                balanceAmount={active.balance_amount}
+                deliveryLabel={active.word_count ? `${active.product_name} · ${formatWords(active.word_count)}` : active.product_name}
+                onUnread={applyUnread}
+                onOrderChange={(status) =>
+                  setThreads((prev) => prev.map((t) => (t.id === active.id ? { ...t, order_status: status } : t)))
+                }
+                header={
+                  <div className="acw-head">
+                    <span className="acw-av">{brand.slice(0, 1)}</span>
+                    <div className="acw-head-meta">
+                      <b>{active.product_name}</b>
+                      <small>
+                        {active.order_id ? active.order_id : `${brand} · 在线沟通`}
+                        {activeStatus ? ` · ${activeStatus.label}` : ''}
+                      </small>
+                    </div>
+                    {threads.length > 1 ? (
+                      <button
+                        type="button"
+                        className="acw-icon-btn"
+                        onClick={() => setShowList(true)}
+                        title="切换会话"
+                        aria-label="切换会话"
+                      >
+                        <ListFilter className="h-[16px] w-[16px]" strokeWidth={2} />
+                      </button>
+                    ) : null}
+                    <Link
+                      to={active.order_id ? `/commissions?order=${encodeURIComponent(active.order_id)}` : `/commissions?thread=${encodeURIComponent(active.id)}`}
                       className="acw-icon-btn"
-                      onClick={() => setShowList(true)}
-                      title="切换会话"
-                      aria-label="切换会话"
+                      title="在完整页面打开"
+                      aria-label="在完整页面打开"
+                      onClick={closeAuthorChat}
                     >
-                      <ListFilter className="h-[16px] w-[16px]" strokeWidth={2} />
+                      <ArrowUpRight className="h-[16px] w-[16px]" strokeWidth={2} />
+                    </Link>
+                    <button type="button" className="acw-icon-btn" onClick={closeAuthorChat} aria-label="关闭">
+                      <X className="h-[17px] w-[17px]" strokeWidth={2} />
                     </button>
-                  ) : null}
-                  <Link
-                    to={active.order_id ? `/commissions?order=${encodeURIComponent(active.order_id)}` : `/commissions?thread=${encodeURIComponent(active.id)}`}
-                    className="acw-icon-btn"
-                    title="在完整页面打开"
-                    aria-label="在完整页面打开"
-                    onClick={closeAuthorChat}
-                  >
-                    <ArrowUpRight className="h-[16px] w-[16px]" strokeWidth={2} />
-                  </Link>
-                  <button type="button" className="acw-icon-btn" onClick={closeAuthorChat} aria-label="关闭">
-                    <X className="h-[17px] w-[17px]" strokeWidth={2} />
-                  </button>
-                </div>
-              }
-            />
+                  </div>
+                }
+              />
+            </Suspense>
           )}
         </section>
       ) : null}

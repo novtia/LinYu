@@ -323,10 +323,15 @@ export function CommissionChat({
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
 
+  const hasActiveRecall = messages.some(
+    (m) => isMine(m, viewer) && !m.recalled_at && RECALL_MS - (Date.now() - parseUtc(m.created_at).getTime()) > 0,
+  )
   useEffect(() => {
+    if (!hasActiveRecall) return
+    setNow(Date.now())
     const t = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(t)
-  }, [])
+  }, [hasActiveRecall, messages.length])
 
   const scrollBottom = useCallback((force = false) => {
     const el = listRef.current
@@ -946,7 +951,7 @@ export function CommissionChat({
       {shipDraft.length
         ? createPortal(
             <div
-              className="fixed inset-0 z-[120] flex items-center justify-center bg-[rgba(20,32,28,.45)] p-4 backdrop-blur-[2px]"
+              className="fixed inset-0 z-[120] flex items-center justify-center bg-[rgba(20,32,28,.48)] p-4"
               onClick={shipping ? undefined : closeShipPreview}
             >
               <div
